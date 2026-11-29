@@ -2315,13 +2315,12 @@ ntext
 ~~END~~
 
 -- 38.13 The xml URI rules apply after the collapse, so a padded xml namespace
--- URI may be bound to xml. Babelfish emits xmlns:xml on the row and T-SQL does
--- not; that difference is the same with an unpadded URI.
+-- URI may be bound to xml. Like T-SQL, no xmlns:xml is emitted.
 WITH XMLNAMESPACES(' http://www.w3.org/XML/1998/namespace ' AS xml) SELECT 1 AS a FOR XML RAW;
 GO
 ~~START~~
 ntext
-<row xmlns:xml="http://www.w3.org/XML/1998/namespace" a="1"/>
+<row a="1"/>
 ~~END~~
 
 -- 38.14 ...and may not be bound to any other prefix (T-SQL 6872)
@@ -2823,3 +2822,214 @@ DROP VIEW IF EXISTS forxml_ns_v2;
 DROP VIEW IF EXISTS forxml_ns_v3;
 DROP VIEW IF EXISTS forxml_ns_v4;
 GO
+-- ============================================
+-- SECTION 44: The predefined xml prefix
+-- T-SQL binds 'xml' to http://www.w3.org/XML/1998/namespace without a
+-- declaration and never emits xmlns:xml, also when WITH XMLNAMESPACES binds it.
+-- ============================================
+-- 44.1 PATH attribute, no WITH XMLNAMESPACES. T-SQL returns <r xml:lang="en"/>
+SELECT 'en' AS [@xml:lang] FOR XML PATH('r');
+GO
+~~START~~
+ntext
+<r xml:lang="en"/>
+~~END~~
+
+-- 44.2 Same, quoted alias and alias = expression forms
+SELECT 'en' AS '@xml:lang' FOR XML PATH('r');
+GO
+~~START~~
+ntext
+<r xml:lang="en"/>
+~~END~~
+
+SELECT [@xml:lang] = 'en' FOR XML PATH('r');
+GO
+~~START~~
+ntext
+<r xml:lang="en"/>
+~~END~~
+
+-- 44.3 Through a derived table. T-SQL returns <r xml:lang="en"/>
+SELECT * FROM (SELECT 'en' AS [@xml:lang]) t FOR XML PATH('r');
+GO
+~~START~~
+ntext
+<r xml:lang="en"/>
+~~END~~
+
+-- 44.4 xml declared in WITH XMLNAMESPACES: no xmlns:xml on the row.
+-- T-SQL returns <r xml:lang="en"><t>Alice</t></r>
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml)
+SELECT 'en' AS [@xml:lang], EmpName AS [t]
+FROM forxml_ns_employees WHERE EmpID = 1 FOR XML PATH('r');
+GO
+~~START~~
+ntext
+<r xml:lang="en"><t>Alice</t></r>
+~~END~~
+
+-- 44.5 Another prefix declared, xml used without a declaration
+WITH XMLNAMESPACES('urn:a' AS a)
+SELECT 'en' AS [@xml:lang], 1 AS [a:x] FOR XML PATH('r');
+GO
+~~START~~
+ntext
+<r xmlns:a="urn:a" xml:lang="en"><a:x>1</a:x></r>
+~~END~~
+
+-- 44.6 xml and another prefix declared, ROOT carries only xmlns:a
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml, 'urn:a' AS a)
+SELECT 'en' AS [@xml:lang], 1 AS [a:x] FOR XML PATH('r'), ROOT('root');
+GO
+~~START~~
+ntext
+<root xmlns:a="urn:a"><r xml:lang="en"><a:x>1</a:x></r></root>
+~~END~~
+
+-- 44.7 xml and DEFAULT declared
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml, DEFAULT 'urn:d')
+SELECT 'en' AS [@xml:lang], 1 AS [x] FOR XML PATH('r');
+GO
+~~START~~
+ntext
+<r xmlns="urn:d" xml:lang="en"><x>1</x></r>
+~~END~~
+
+-- 44.8 PATH element named xml:lang, and TYPE
+SELECT 'en' AS [xml:lang] FOR XML PATH('r');
+GO
+~~START~~
+ntext
+<r><xml:lang>en</xml:lang></r>
+~~END~~
+
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml)
+SELECT 'en' AS [@xml:lang] FOR XML PATH('r'), TYPE;
+GO
+~~START~~
+xml
+<r xml:lang="en"/>
+~~END~~
+
+-- 44.9 RAW, without and with WITH XMLNAMESPACES
+SELECT 'en' AS [xml:lang], 1 AS a FOR XML RAW('r');
+GO
+~~START~~
+ntext
+<r xml:lang="en" a="1"/>
+~~END~~
+
+WITH XMLNAMESPACES('urn:a' AS a)
+SELECT 'en' AS [xml:lang], 1 AS [a:x] FOR XML RAW('r');
+GO
+~~START~~
+ntext
+<r xmlns:a="urn:a" xml:lang="en" a:x="1"/>
+~~END~~
+
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml)
+SELECT 'en' AS [xml:lang] FOR XML RAW('r');
+GO
+~~START~~
+ntext
+<r xml:lang="en"/>
+~~END~~
+
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml)
+SELECT 'en' AS [xml:lang] FOR XML RAW('r'), ELEMENTS;
+GO
+~~START~~
+ntext
+<r><xml:lang>en</xml:lang></r>
+~~END~~
+
+-- 44.10 AUTO, without and with WITH XMLNAMESPACES
+SELECT EmpID, 'en' AS [xml:lang] FROM forxml_ns_employees e WHERE EmpID = 1 FOR XML AUTO;
+GO
+~~START~~
+ntext
+<e EmpID="1" xml:lang="en"/>
+~~END~~
+
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml, 'urn:a' AS a)
+SELECT EmpID AS [a:id], 'en' AS [xml:lang] FROM forxml_ns_employees e
+WHERE EmpID = 1 FOR XML AUTO, ROOT('root');
+GO
+~~START~~
+ntext
+<root xmlns:a="urn:a"><e a:id="1" xml:lang="en"/></root>
+~~END~~
+
+-- 44.11 xml prefix on the row name and the ROOT name
+SELECT 1 AS a FOR XML RAW('xml:r');
+GO
+~~START~~
+ntext
+<xml:r a="1"/>
+~~END~~
+
+SELECT 1 AS a FOR XML PATH('r'), ROOT('xml:root');
+GO
+~~START~~
+ntext
+<xml:root><r><a>1</a></r></xml:root>
+~~END~~
+
+-- 44.12 Prefixes are case-sensitive: XML is not the xml prefix (6846)
+SELECT 'en' AS [@XML:lang] FOR XML PATH('r');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: XML name space prefix 'XML' declaration is missing for FOR XML column name '@XML:lang'.)~~
+
+-- 44.13 xml bound to another URI is still rejected (T-SQL 6872)
+WITH XMLNAMESPACES('urn:other' AS xml)
+SELECT 'en' AS [@xml:lang] FOR XML PATH('r');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: XML namespace prefix 'xml' can only be associated with the URI http://www.w3.org/XML/1998/namespace. This URI cannot be used with other prefixes.)~~
+
+-- 44.14 In a procedure, with and without the declaration
+CREATE PROCEDURE forxml_ns_xml_prefix_proc AS
+BEGIN
+    SELECT 'en' AS [@xml:lang] FOR XML PATH('r');
+    ;WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml, 'urn:a' AS a)
+    SELECT 'en' AS [xml:lang], 1 AS [a:x] FOR XML RAW('r');
+END;
+GO
+EXEC forxml_ns_xml_prefix_proc;
+GO
+~~START~~
+ntext
+<r xml:lang="en"/>
+~~END~~
+
+~~START~~
+ntext
+<r xmlns:a="urn:a" xml:lang="en" a:x="1"/>
+~~END~~
+
+DROP PROCEDURE forxml_ns_xml_prefix_proc;
+GO
+-- 44.15 A clause that declares only xml leaves XSINIL as without a clause:
+-- xmlns:xsi on the ROOT only, or on each column element for PATH('')
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml)
+SELECT EmpName FROM forxml_ns_employees WHERE EmpID IN (3, 4) ORDER BY EmpID
+FOR XML RAW, ELEMENTS XSINIL, ROOT('root');
+GO
+~~START~~
+ntext
+<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><row><EmpName xsi:nil="true"/></row><row><EmpName>Diana</EmpName></row></root>
+~~END~~
+
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml)
+SELECT EmpName FROM forxml_ns_employees WHERE EmpID = 3
+FOR XML PATH(''), ELEMENTS XSINIL;
+GO
+~~START~~
+ntext
+<EmpName xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="true"/>
+~~END~~
+

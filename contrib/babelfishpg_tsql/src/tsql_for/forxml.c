@@ -292,8 +292,8 @@ xsi_belongs_on_element(bool xsinil, const char *ns_decls, bool ns_has_xsi, bool 
  * whether the prefix is bound by WITH XMLNAMESPACES, so we always restore it
  * (provided there is at least one character before the encoded colon).
  *
- * When the prefix matches one declared in ns_decls, additional _xNNNN_
- * escapes within the prefix are decoded too, so a declared 'xml' prefix
+ * When the prefix matches one declared in ns_decls, or is 'xml', additional
+ * _xNNNN_ escapes within the prefix are decoded too, so the 'xml' prefix
  * (encoded by PG as '_x0078_ml') comes back as 'xml'.  Undeclared prefixes
  * keep their raw encoded form, matching T-SQL which preserves whatever the
  * alias encoded to.
@@ -361,7 +361,10 @@ restore_xml_prefix_colon(char *colname, const char *ns_decls)
 		}
 	}
 
-	if (ns_decls != NULL && ns_decls[0] != '\0')
+	/* 'xml' is always bound, whether or not WITH XMLNAMESPACES declares it */
+	if (strcmp(decoded_prefix.data, "xml") == 0)
+		prefix_declared = true;
+	else if (ns_decls != NULL && ns_decls[0] != '\0')
 	{
 		prefix_declared = ns_decls_has_prefix(ns_decls, decoded_prefix.data);
 	}

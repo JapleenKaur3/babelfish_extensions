@@ -311,7 +311,7 @@ struct XmlNamespaceContext
 	std::string array_literal;
 	/*
 	 * For FOR XML output (RAW/PATH/AUTO): 'xmlns:p="u"' string emitted on the
-	 * row/root element.
+	 * row/root element. Leaves out 'xml', so it can be empty.
 	 */
 	std::string decls_for_forxml;
 	/*
@@ -1022,6 +1022,7 @@ xml_escape_attr_value(const std::string &in)
  *   decls_for_forxml   xmlns:ns="http://a" xmlns="http://d"
  *                      emitted on the FOR XML row/root element, in REVERSE
  *                      declaration order to match SQL Server's output.
+ *                      A declared 'xml' is left out, as T-SQL never emits it.
  *
  * It also records declared_prefixes (excluding DEFAULT) for FOR XML column
  * alias validation, and xsi_declared_uri for the ELEMENTS XSINIL conflict
@@ -1244,11 +1245,14 @@ build_xmlnamespace_context(
 
 	/*
 	 * xmlns declarations for FOR XML, in reverse declaration order. Exactly one
-	 * space between declarations, none leading or trailing.
+	 * space between declarations, none leading or trailing. 'xml' is bound
+	 * implicitly, so T-SQL never emits xmlns:xml.
 	 */
 	std::string decls_string;
 	for (auto it = parsed.rbegin(); it != parsed.rend(); ++it)
 	{
+		if (it->first == "xml")
+			continue;
 		if (!decls_string.empty())
 			decls_string += " ";
 		std::string escaped_uri = xml_escape_attr_value(it->second);
@@ -1687,7 +1691,9 @@ validate_forxml_name_prefix(const std::string &probe,
 
 	std::string prefix = probe.substr(0, colon);
 
-	if (xmlnamespace_ctx.declared_prefixes.count(prefix) == 0)
+	/* 'xml' is always bound to the xml namespace URI */
+	if (prefix != "xml" &&
+		xmlnamespace_ctx.declared_prefixes.count(prefix) == 0)
 		throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
 			format_errmsg("XML name space prefix '%s' declaration is missing "
 				"for FOR XML %s '%s'.",
@@ -1765,7 +1771,8 @@ validate_forxml_row_and_root_prefixes(TSqlParser::For_clauseContext *forCtx)
  *
  * For every SELECT list alias of the form 'prefix:local' (only the char_string
  * form can carry a colon since 'id' aliases reject it), check that 'prefix' was
- * declared via WITH XMLNAMESPACES. If not, raise SQL Server's error 6846 message.
+ * declared via WITH XMLNAMESPACES or is the predefined 'xml'. If not, raise SQL
+ * Server's error 6846 message.
  *
  * The check is skipped when the namespace context is empty (no WITH XMLNAMESPACES
  * clause) — in that case the alias passes through unchanged and there is nothing
