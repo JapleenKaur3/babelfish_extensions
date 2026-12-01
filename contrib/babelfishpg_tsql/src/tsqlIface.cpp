@@ -972,9 +972,10 @@ utf16_length(const std::string &s)
 #define XMLNS_MAX_URI_LENGTH 1000
 
 /*
- * Reject a URI longer than T-SQL allows. Measured after the whitespace
- * collapse, and checked after a repeated prefix or DEFAULT but before every
- * other check on the declaration, as T-SQL reports them.
+ * Reject a URI longer than T-SQL allows; its message calls the UTF-16 code
+ * units characters. Measured after the whitespace collapse, and checked after
+ * a repeated prefix or DEFAULT but before every other check on the
+ * declaration, as T-SQL reports them.
  */
 static void
 check_xmlnamespace_uri_length(const std::string &uri)
@@ -982,7 +983,8 @@ check_xmlnamespace_uri_length(const std::string &uri)
 	if (utf16_length(uri) > XMLNS_MAX_URI_LENGTH)
 		throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
 			"URI used in WITH XMLNAMESPACES is too long. "
-			"The maximum length is 1000 characters.", 0, 0);
+			"The maximum length is " CppAsString2(XMLNS_MAX_URI_LENGTH)
+			" characters.", 0, 0);
 }
 
 /*
@@ -1141,9 +1143,9 @@ build_xmlnamespace_context(
 
 			/*
 			 * A repeated prefix is reported ahead of the URI length and the
-			 * checks on the prefix itself. 'xml' is left to the checks below:
-			 * T-SQL reports a second 'xml' bound to another URI as a bad 'xml'
-			 * binding, not as a redefinition.
+			 * checks on the prefix itself. 'xml' is never a redefinition:
+			 * T-SQL accepts it bound to its own URI any number of times, and
+			 * reports it bound to another URI as a bad 'xml' binding below.
 			 */
 			if (prefix != "xml" && seen_prefixes.count(prefix) > 0)
 				throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
@@ -1201,11 +1203,6 @@ build_xmlnamespace_context(
 					"XML namespace prefix 'xml' can only be associated with the URI "
 					"http://www.w3.org/XML/1998/namespace. "
 					"This URI cannot be used with other prefixes.", 0, 0);
-			/* A prefix cannot be declared twice */
-			if (seen_prefixes.count(prefix) > 0)
-				throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
-					format_errmsg("Attempt to redefine namespace prefix '%s'",
-						prefix.c_str()), 0, 0);
 			seen_prefixes.insert(prefix);
 			/*
 			 * Capture the xsi binding for the downstream xsi/ELEMENTS XSINIL

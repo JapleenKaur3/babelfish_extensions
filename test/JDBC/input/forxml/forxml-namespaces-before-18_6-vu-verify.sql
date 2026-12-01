@@ -1955,3 +1955,21 @@ GO
 WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml, 'urn:x' AS xml)
 SELECT 1 AS x FOR XML RAW;
 GO
+-- 46.19 The xml prefix bound to its own URI twice is accepted. T-SQL returns
+-- <row x="1"/>
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml,
+                   'http://www.w3.org/XML/1998/namespace' AS xml)
+SELECT 1 AS x FOR XML RAW;
+GO
+-- 46.20 ...and in an XML method. T-SQL returns en
+DECLARE @x XML = '<r xml:lang="en"/>';
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml,
+                   'http://www.w3.org/XML/1998/namespace' AS xml)
+SELECT @x.value('(/r/@xml:lang)[1]', 'VARCHAR(5)');
+GO
+-- 46.21 A second xml with a URI over 1000 characters is too long, not a bad
+-- xml binding (T-SQL 6876)
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(''http://www.w3.org/XML/1998/namespace'' AS xml, '''
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 1001) + N''' AS xml) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
