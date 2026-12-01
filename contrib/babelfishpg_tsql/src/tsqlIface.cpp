@@ -949,6 +949,43 @@ collapse_uri_whitespace(const std::string &s)
 }
 
 /*
+ * Length of a UTF-8 string in UTF-16 code units, the unit T-SQL measures a
+ * WITH XMLNAMESPACES URI in: a character outside the BMP (a 4-byte UTF-8
+ * sequence) counts as two. The input is a substring of the batch text, which
+ * the server has already verified as UTF-8.
+ */
+static size_t
+utf16_length(const std::string &s)
+{
+	size_t		n = 0;
+
+	for (unsigned char c : s)
+	{
+		if ((c & 0xC0) == 0x80)
+			continue;
+		n += (c >= 0xF0) ? 2 : 1;
+	}
+	return n;
+}
+
+/* Longest URI T-SQL accepts in a WITH XMLNAMESPACES declaration */
+#define XMLNS_MAX_URI_LENGTH 1000
+
+/*
+ * Reject a URI longer than T-SQL allows. Measured after the whitespace
+ * collapse, and checked after a repeated prefix or DEFAULT but before every
+ * other check on the declaration, as T-SQL reports them.
+ */
+static void
+check_xmlnamespace_uri_length(const std::string &uri)
+{
+	if (utf16_length(uri) > XMLNS_MAX_URI_LENGTH)
+		throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
+			"URI used in WITH XMLNAMESPACES is too long. "
+			"The maximum length is 1000 characters.", 0, 0);
+}
+
+/*
  * Escape a prefix or URI for embedding inside a PG string-form array literal.
  *
  * The literal is spliced into the rewritten SQL as CAST('{...}' AS _text), so
@@ -1028,8 +1065,9 @@ xml_escape_attr_value(const std::string &in)
  * alias validation, and xsi_declared_uri for the ELEMENTS XSINIL conflict
  * check.
  *
- * Rejects an empty URI (after the xs:anyURI whitespace collapse), a URI with a
- * character XML does not allow, an empty prefix, a prefix that is not a valid
+ * Rejects an empty URI (after the xs:anyURI whitespace collapse), a URI longer
+ * than 1000 characters, a URI with a character XML does not allow, an empty
+ * prefix, a prefix that is not a valid
  * XML NCName, a duplicate prefix or a second DEFAULT, the reserved 'xmlns'
  * prefix, and 'xml' bound to any URI other than the xml namespace URI (or that
  * URI bound to any other prefix).
@@ -1080,6 +1118,7 @@ build_xmlnamespace_context(
 				throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
 					"Attempt to redefine namespace prefix 'default'", 0, 0);
 			has_default = true;
+			check_xmlnamespace_uri_length(uri);
 			/* The xml namespace URI is reserved for the 'xml' prefix */
 			if (uri == xml_ns_uri)
 				throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
@@ -1099,6 +1138,19 @@ build_xmlnamespace_context(
 					"statements, verify each column has a name. For other statements, "
 					"look for empty alias names. Aliases defined as \"\" or [] are not "
 					"allowed. Change the alias to a valid name.", 0, 0);
+
+			/*
+			 * A repeated prefix is reported ahead of the URI length and the
+			 * checks on the prefix itself. 'xml' is left to the checks below:
+			 * T-SQL reports a second 'xml' bound to another URI as a bad 'xml'
+			 * binding, not as a redefinition.
+			 */
+			if (prefix != "xml" && seen_prefixes.count(prefix) > 0)
+				throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
+					format_errmsg("Attempt to redefine namespace prefix '%s'",
+						prefix.c_str()), 0, 0);
+
+			check_xmlnamespace_uri_length(uri);
 
 			/* The prefix must be a valid XML NCName.
 			 *
