@@ -2388,3 +2388,16 @@ DECLARE @x XML = '<r xmlns:p="urn:ab"><p:n>1</p:n></r>';
 SELECT @x.exist('declare namespace q="urn:a&#98;"; /r/q:n') AS e,
        (SELECT COUNT(*) FROM @x.nodes('declare namespace q="urn:&#x61;b"; /r/q:n') AS t(c)) AS c;
 GO
+-- 46.23 A reference T-SQL cannot expand does not hide a URI that is too
+-- long (T-SQL 2397, identifiers may not contain more than 1000 characters;
+-- Babelfish 2208)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="AT&T'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 2000) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.24 Only XML whitespace may separate the parts of a declaration: a form
+-- feed before the URI is an error (T-SQL 9318; Babelfish rejects the XPath)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p ='
+    + NCHAR(12) + N'" "; /r/p:n'')';
+EXEC (@q);
+GO

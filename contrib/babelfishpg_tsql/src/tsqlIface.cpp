@@ -1580,8 +1580,7 @@ expand_xquery_references(const std::string &in, std::string &out)
  * raises 2348, one longer than XQUERY_MAX_URI_LENGTH UTF-16 code units raises
  * 2208. The 2208 message quotes the first XQUERY_URI_QUOTE_UNITS code units
  * of the expanded URI, before the collapse. Anything other than a string
- * literal, or one with a reference T-SQL would reject, is left to the XQuery
- * evaluation.
+ * literal is left to the XQuery evaluation.
  */
 static void
 check_prolog_namespace_uri(const std::string &xq, size_t start,
@@ -1608,8 +1607,12 @@ check_prolog_namespace_uri(const std::string &xq, size_t start,
 	}
 	if (i >= n)
 		return;					/* unterminated; the evaluation reports it */
-	if (!expand_xquery_references(uri, uri))
-		return;
+	/*
+	 * T-SQL rejects a reference it cannot expand on its own (2282 and
+	 * related); check what is written then, so a long or empty URI still
+	 * fails.
+	 */
+	(void) expand_xquery_references(uri, uri);
 
 	std::string collapsed = collapse_uri_whitespace(uri);
 

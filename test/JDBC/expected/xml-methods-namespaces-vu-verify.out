@@ -4396,3 +4396,26 @@ bit#!#int
 1#!#1
 ~~END~~
 
+-- 46.23 A reference T-SQL cannot expand does not hide a URI that is too
+-- long (T-SQL 2397, identifiers may not contain more than 1000 characters;
+-- Babelfish 2208)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="AT&T'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 2000) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+~~ERROR (Code: 2208)~~
+
+~~ERROR (Message: XQuery [exist()]: The URI that starts with 'AT&Tuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu...' is too long. Maximum allowed length is 1000 characters.)~~
+
+-- 46.24 Only XML whitespace may separate the parts of a declaration: a form
+-- feed before the URI is an error (T-SQL 9318; Babelfish rejects the XPath)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p ='
+    + NCHAR(12) + N'" "; /r/p:n'')';
+EXEC (@q);
+GO
+~~START~~
+bit
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: invalid XPath expression)~~
+

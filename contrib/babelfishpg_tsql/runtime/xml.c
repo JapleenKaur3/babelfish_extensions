@@ -2187,6 +2187,10 @@ bbf_xml_rewrite_doubled_quotes(const char *s)
 	return result.data;
 }
 
+/* XML whitespace, the only kind allowed between the parts of a prolog */
+#define BBF_XML_IS_SPACE(c) \
+	((c) == ' ' || (c) == '\t' || (c) == '\n' || (c) == '\r')
+
 /*
  * bbf_xml_normalize_prolog_uri
  * Turn the text of a prolog namespace URI literal, its doubled delimiters
@@ -2362,17 +2366,17 @@ bbf_xml_take_prolog(const char *xpath, ArrayType **namespaces,
 
 		CHECK_FOR_INTERRUPTS();
 
-		while (isspace((unsigned char) *q))
+		while (BBF_XML_IS_SPACE(*q))
 			q++;
-		if (strncmp(q, "declare", 7) != 0 || !isspace((unsigned char) q[7]))
+		if (strncmp(q, "declare", 7) != 0 || !BBF_XML_IS_SPACE(q[7]))
 			break;
 		q += 7;
-		while (isspace((unsigned char) *q))
+		while (BBF_XML_IS_SPACE(*q))
 			q++;
-		if (strncmp(q, "namespace", 9) != 0 || !isspace((unsigned char) q[9]))
+		if (strncmp(q, "namespace", 9) != 0 || !BBF_XML_IS_SPACE(q[9]))
 			break;
 		q += 9;
-		while (isspace((unsigned char) *q))
+		while (BBF_XML_IS_SPACE(*q))
 			q++;
 		name = q;
 		if (!(isalpha((unsigned char) *q) || *q == '_'))
@@ -2381,12 +2385,12 @@ bbf_xml_take_prolog(const char *xpath, ArrayType **namespaces,
 			   *q == '-' || *q == '.')
 			q++;
 		name_len = q - name;
-		while (isspace((unsigned char) *q))
+		while (BBF_XML_IS_SPACE(*q))
 			q++;
 		if (*q != '=')
 			break;
 		q++;
-		while (isspace((unsigned char) *q))
+		while (BBF_XML_IS_SPACE(*q))
 			q++;
 		if (*q != '"' && *q != '\'')
 			break;
@@ -2398,7 +2402,7 @@ bbf_xml_take_prolog(const char *xpath, ArrayType **namespaces,
 			break;
 		uri_text_len = q - uri_text;
 		q++;
-		while (isspace((unsigned char) *q))
+		while (BBF_XML_IS_SPACE(*q))
 			q++;
 		if (*q != ';')
 			break;
@@ -2423,7 +2427,13 @@ bbf_xml_take_prolog(const char *xpath, ArrayType **namespaces,
 		}
 
 		/* the URI it denotes: references expanded, whitespace collapsed */
-		bbf_xml_normalize_prolog_uri(&uri, &uri_len);
+		{
+			const char *dedoubled = uri;
+
+			bbf_xml_normalize_prolog_uri(&uri, &uri_len);
+			if (dedoubled != uri_text && dedoubled != uri)
+				pfree((char *) dedoubled);
+		}
 
 		/* the first declaration of xmlns, or of xml or its URI elsewhere */
 		is_xml_prefix = (name_len == 3 && strncmp(name, "xml", 3) == 0);
@@ -2459,6 +2469,8 @@ bbf_xml_take_prolog(const char *xpath, ArrayType **namespaces,
 			PointerGetDatum(cstring_to_text_with_len(name, name_len));
 		elems[nelems + 1] =
 			PointerGetDatum(cstring_to_text_with_len(uri, uri_len));
+		if (uri != uri_text)
+			pfree((char *) uri);
 		nulls[nelems] = false;
 		nulls[nelems + 1] = false;
 		nelems += 2;
