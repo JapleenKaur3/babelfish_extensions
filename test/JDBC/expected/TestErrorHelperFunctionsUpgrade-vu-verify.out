@@ -185,6 +185,8 @@ int
 6876
 1038
 2229
+2348
+2208
 ~~END~~
 
 
@@ -382,6 +384,8 @@ int
 6876
 1038
 2229
+2348
+2208
 ~~END~~
 
 
@@ -572,6 +576,8 @@ int
 6876
 1038
 2229
+2348
+2208
 ~~END~~
 
 
@@ -579,6 +585,6 @@ EXEC TestErrorHelperFunctionsUpgrade_VU_PREPARE_PROC
 GO
 ~~START~~
 int
-183
+185
 ~~END~~
 

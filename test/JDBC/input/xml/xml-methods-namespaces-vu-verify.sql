@@ -2270,3 +2270,115 @@ DROP PROCEDURE xmlns_methods_text_type_proc;
 GO
 DROP TYPE _text;
 GO
+-- ============================================
+-- SECTION 46: the URI of a prolog "declare namespace"
+-- T-SQL collapses its whitespace like a WITH XMLNAMESPACES URI, rejects an
+-- empty one (2348) and one longer than 1000 characters (2208), when the
+-- batch or the routine is compiled. 2208 quotes the first 127 characters as
+-- written. Long URIs are built with REPLICATE() in dynamic SQL.
+-- ============================================
+-- 46.1 Empty URI, .exist() (T-SQL 2348)
+DECLARE @x XML = '<r/>';
+SELECT @x.exist('declare namespace p=""; /r/p:n');
+GO
+-- 46.2 Empty URI in single quotes, .value() (T-SQL 2348)
+DECLARE @x XML = '<r/>';
+SELECT @x.value('declare namespace p=''''; (/r/p:n)[1]', 'INT');
+GO
+-- 46.3 Whitespace only, .query() (T-SQL 2348)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.query(''declare namespace p="'
+    + CHAR(9) + CHAR(10) + CHAR(13) + N' "; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.4 Whitespace only, .nodes() (T-SQL 2348)
+DECLARE @x XML = '<r/>';
+SELECT COUNT(*) FROM @x.nodes('declare namespace p="   "; /r/p:n') AS t(c);
+GO
+-- 46.5 A non-breaking space is not whitespace (T-SQL 0). Babelfish fails
+-- here for another reason: a character outside ASCII in the XQuery text
+-- breaks the rewrite of the method call.
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="'
+    + NCHAR(160) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.6 The empty URI is reported before an undeclared prefix after it
+-- (T-SQL 2348)
+DECLARE @x XML = '<r/>';
+SELECT @x.exist('declare namespace p=""; /r/z:n');
+GO
+-- 46.7 Under WITH XMLNAMESPACES (T-SQL 2348)
+DECLARE @x XML = '<r/>';
+WITH XMLNAMESPACES('urn:c' AS c)
+SELECT @x.exist('declare namespace p=""; /r/c:n');
+GO
+-- 46.8 1000 characters (T-SQL 0)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 1000) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.9 1001 characters (T-SQL 2208)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="'
+    + REPLICATE(CAST(N'0123456789' AS NVARCHAR(MAX)), 100) + N'x"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.10 Measured after the whitespace collapse: 2000 characters as written,
+-- 799 after it (T-SQL 0)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="'
+    + REPLICATE(CAST(N'a    ' AS NVARCHAR(MAX)), 400) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.11 The message quotes the URI as written, leading spaces included
+-- (T-SQL 2208)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="   a  b'
+    + REPLICATE(CAST(N'0123456789' AS NVARCHAR(MAX)), 101) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.12 A doubled quote is one character: 998 and two quotes are 1000
+-- (T-SQL 0); a, a doubled quote, b and 998 more are 1001 (T-SQL 2208)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 998) + N'"""""; /r/p:n'')';
+EXEC (@q);
+GO
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="a""b'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 998) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.13 Characters outside ASCII count once (T-SQL 2208)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="'
+    + REPLICATE(CAST(N'é' AS NVARCHAR(MAX)), 1001) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.14 A character outside the BMP counts twice: 501 of them are too long.
+-- The quote is cut after 127 UTF-16 units, inside the 64th; T-SQL sends its
+-- high surrogate alone, which clients show as U+FFFD (T-SQL 2208)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="'
+    + REPLICATE(CAST(N'😀' AS NVARCHAR(MAX)), 501) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.15 In a procedure body the CREATE is rejected (T-SQL 2348, then 2812)
+CREATE PROCEDURE xmlns_methods_prolog_proc AS
+BEGIN
+    DECLARE @x XML = '<r/>';
+    SELECT @x.exist('declare namespace p=""; /r/p:n');
+END;
+GO
+EXEC xmlns_methods_prolog_proc;
+GO
+DROP PROCEDURE IF EXISTS xmlns_methods_prolog_proc;
+GO
+-- 46.16 In TRY: CATCH runs with the transaction doomed, and it is rolled
+-- back at the end of the batch (T-SQL 2348 16 1 -1, 1, then 3998, then 0).
+-- Babelfish reports the rollback message with 33557097.
+BEGIN TRAN;
+BEGIN TRY
+    EXEC (N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p=""; /r/p:n'')');
+END TRY
+BEGIN CATCH
+    SELECT ERROR_NUMBER() AS num, ERROR_SEVERITY() AS sev, @@TRANCOUNT AS trancount,
+           XACT_STATE() AS xstate;
+END CATCH
+SELECT @@TRANCOUNT AS after_catch;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO

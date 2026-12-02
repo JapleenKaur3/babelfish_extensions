@@ -226,6 +226,8 @@ XX000#!#The table-valued parameter "%s" must be declared with the READONLY optio
 42601#!#URI used in WITH XMLNAMESPACES is too long. The maximum length is 1000 characters.#!##!#6876
 42601#!#An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.#!##!#1038
 42601#!#XQuery [%s()]: The name "%s" does not denote a namespace.#!##!#2229
+42601#!#XQuery [%s()]: A namespace URI should contain at least one non-whitespace character.#!##!#2348
+42601#!#XQuery [%s()]: The URI that starts with '%s...' is too long. Maximum allowed length is 1000 characters.#!##!#2208
 ~~END~~
 
 

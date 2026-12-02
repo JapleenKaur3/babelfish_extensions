@@ -255,7 +255,9 @@ is_batch_txn_aborting_error(int pg_error_code, uint8_t override_flag)
 		case SQL_ERROR_3616:
 		case SQL_ERROR_911:
 			/* WITH XMLNAMESPACES and XQuery namespace errors */
+		case SQL_ERROR_2208:
 		case SQL_ERROR_2229:
+		case SQL_ERROR_2348:
 		case SQL_ERROR_6846:
 		case SQL_ERROR_6869:
 		case SQL_ERROR_6870:
@@ -345,7 +347,9 @@ is_txn_aborting_compilation_error(int sql_error_code)
 			 * follows with 6877.
 			 */
 		case SQL_ERROR_1038:
+		case SQL_ERROR_2208:
 		case SQL_ERROR_2229:
+		case SQL_ERROR_2348:
 		case SQL_ERROR_6846:
 		case SQL_ERROR_6869:
 		case SQL_ERROR_6870:

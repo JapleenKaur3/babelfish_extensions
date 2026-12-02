@@ -1473,6 +1473,91 @@ xml_method_namespace_array(antlr4::ParserRuleContext *ctx,
 	return "";
 }
 
+/* Longest URI T-SQL accepts in a prolog "declare namespace" */
+#define XQUERY_MAX_URI_LENGTH 1000
+/* UTF-16 code units of the URI that the too-long message quotes */
+#define XQUERY_URI_QUOTE_UNITS 127
+
+/*
+ * Check the URI literal of a prolog "declare namespace p = ...", which starts
+ * at xq[start], as T-SQL does when it compiles the XQuery. The doubling of
+ * the delimiter is undone and the whitespace collapsed as for a
+ * WITH XMLNAMESPACES URI; an empty result raises 2348, one longer than
+ * XQUERY_MAX_URI_LENGTH UTF-16 code units raises 2208. The 2208 message
+ * quotes the first XQUERY_URI_QUOTE_UNITS code units of the URI as written.
+ * Anything other than a string literal is left to the XQuery evaluation.
+ */
+static void
+check_prolog_namespace_uri(const std::string &xq, size_t start,
+						   const char *method, antlr4::ParserRuleContext *where)
+{
+	size_t		n = xq.size();
+	char		quote;
+	std::string uri;
+	size_t		i;
+
+	if (start >= n || (xq[start] != '"' && xq[start] != '\''))
+		return;
+	quote = xq[start];
+	for (i = start + 1; i < n; i++)
+	{
+		if (xq[i] == quote)
+		{
+			if (i + 1 < n && xq[i + 1] == quote)
+				i++;
+			else
+				break;
+		}
+		uri += xq[i];
+	}
+	if (i >= n)
+		return;					/* unterminated; the evaluation reports it */
+
+	std::string collapsed = collapse_uri_whitespace(uri);
+
+	if (collapsed.empty())
+		throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
+			format_errmsg("XQuery [%s()]: A namespace URI should contain at "
+				"least one non-whitespace character.", method),
+			getLineAndPos(where));
+
+	if (utf16_length(collapsed) > XQUERY_MAX_URI_LENGTH)
+	{
+		std::string shown;
+		size_t		units = 0;
+
+		for (size_t k = 0; k < uri.size();)
+		{
+			unsigned char c = (unsigned char) uri[k];
+			size_t		len = (c >= 0xF0) ? 4 : (c >= 0xE0) ? 3 :
+				(c >= 0xC0) ? 2 : 1;
+			size_t		w = (c >= 0xF0) ? 2 : 1;
+
+			if (units + w > XQUERY_URI_QUOTE_UNITS)
+			{
+				/*
+				 * T-SQL cuts between the two halves of a surrogate pair and
+				 * sends the high surrogate alone, which its clients show as
+				 * the replacement character; UTF-8 cannot hold a lone
+				 * surrogate, so send that character.
+				 */
+				if (units < XQUERY_URI_QUOTE_UNITS)
+					shown += "\xEF\xBF\xBD";
+				break;
+			}
+			shown.append(uri, k, len);
+			units += w;
+			k += len;
+		}
+		throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
+			format_errmsg("XQuery [%s()]: The URI that starts with '%s...' is "
+				"too long. Maximum allowed length is "
+				CppAsString2(XQUERY_MAX_URI_LENGTH) " characters.",
+				method, shown.c_str()),
+			getLineAndPos(where));
+	}
+}
+
 /*
  * T-SQL binds every prefix of an XML method's XQuery when the batch or the
  * routine is compiled, and raises 2229 for one that is not bound. Bound are
@@ -1602,7 +1687,15 @@ check_xquery_prefixes(const std::string &xq,
 
 						if (p_start > k_end && p_end > p_start &&
 							name_start(at(p_start)))
+						{
+							size_t		eq = skip_space(p_end);
+
 							bound.insert(xq.substr(p_start, p_end - p_start));
+							if (at(eq) == '=')
+								check_prolog_namespace_uri(xq,
+														   skip_space(eq + 1),
+														   method, where);
+						}
 					}
 				}
 				i = end;
