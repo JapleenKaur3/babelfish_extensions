@@ -2494,3 +2494,105 @@ WITH XMLNAMESPACES("urn:dq" AS p) SELECT @d.value('(/r/p:n)[1]', 'INT') AS v;
 GO
 SET QUOTED_IDENTIFIER ON;
 GO
+-- ============================================
+-- SECTION 54: WITH XMLNAMESPACES errors and an open transaction
+-- T-SQL rolls the transaction back when one of these errors ends the
+-- statement, and dooms it (XACT_STATE() -1) when CATCH handles it, except
+-- 1038 for AS [], which leaves it committable inside CATCH.
+-- ============================================
+-- 54.1 Repeated prefix, compile error of the next batch (T-SQL 6869, then 0)
+BEGIN TRAN;
+GO
+WITH XMLNAMESPACES('urn:a' AS a, 'urn:b' AS a) SELECT 1 AS x FOR XML RAW;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.2 Undeclared prefix in a column name (T-SQL 6846, then 0)
+BEGIN TRAN;
+GO
+WITH XMLNAMESPACES('urn:a' AS a) SELECT 1 AS [b:x] FOR XML RAW;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.3 Undeclared prefix in an XQuery (T-SQL 2229, then 0)
+BEGIN TRAN;
+GO
+DECLARE @x XML = '<r/>';
+SELECT @x.query('/z:r');
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.4 Empty prefix (T-SQL 1038 and 6877, then 0; Babelfish does not raise
+-- the second message, 6877)
+BEGIN TRAN;
+GO
+WITH XMLNAMESPACES('urn:a' AS []) SELECT 1 AS x FOR XML RAW;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.5 Empty URI in dynamic SQL, no TRY (T-SQL 6874; the batch stops, then 0)
+BEGIN TRAN;
+EXEC (N'WITH XMLNAMESPACES('''' AS a) SELECT 1 AS x FOR XML RAW');
+SELECT 'not reached' AS r;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.6 In TRY: CATCH runs with the transaction doomed, the batch goes on,
+-- and the transaction is rolled back at its end (T-SQL 6871 1 -1, 1, then
+-- 3998, then 0). Babelfish reports the rollback message with 33557097.
+BEGIN TRAN;
+BEGIN TRY
+    EXEC (N'WITH XMLNAMESPACES(''urn:a'' AS xmlns) SELECT 1 AS x FOR XML RAW');
+END TRY
+BEGIN CATCH
+    SELECT ERROR_NUMBER() AS num, @@TRANCOUNT AS trancount, XACT_STATE() AS xstate;
+END CATCH
+SELECT @@TRANCOUNT AS after_catch;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.7 In TRY, an undeclared XQuery prefix (T-SQL 2229 1 -1, 1, then 3998,
+-- then 0)
+BEGIN TRAN;
+BEGIN TRY
+    EXEC (N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''/z:r'')');
+END TRY
+BEGIN CATCH
+    SELECT ERROR_NUMBER() AS num, @@TRANCOUNT AS trancount, XACT_STATE() AS xstate;
+END CATCH
+SELECT @@TRANCOUNT AS after_catch;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.8 In TRY, an empty prefix: still committable (T-SQL 1038 1 1, 1, then 1)
+BEGIN TRAN;
+BEGIN TRY
+    EXEC (N'WITH XMLNAMESPACES(''urn:a'' AS []) SELECT 1 AS x FOR XML RAW');
+END TRY
+BEGIN CATCH
+    SELECT ERROR_NUMBER() AS num, @@TRANCOUNT AS trancount, XACT_STATE() AS xstate;
+END CATCH
+SELECT @@TRANCOUNT AS after_catch;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.9 In a procedure, no TRY (T-SQL 6872, then 0)
+CREATE PROCEDURE forxml_ns_txn_proc AS
+    EXEC (N'WITH XMLNAMESPACES(''urn:a'' AS xml) SELECT 1 AS x FOR XML RAW');
+GO
+BEGIN TRAN;
+EXEC forxml_ns_txn_proc;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+DROP PROCEDURE forxml_ns_txn_proc;
+GO

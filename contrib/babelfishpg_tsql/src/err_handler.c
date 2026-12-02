@@ -254,6 +254,17 @@ is_batch_txn_aborting_error(int pg_error_code, uint8_t override_flag)
 		case SQL_ERROR_11701:
 		case SQL_ERROR_3616:
 		case SQL_ERROR_911:
+			/* WITH XMLNAMESPACES and XQuery namespace errors */
+		case SQL_ERROR_2229:
+		case SQL_ERROR_6846:
+		case SQL_ERROR_6869:
+		case SQL_ERROR_6870:
+		case SQL_ERROR_6871:
+		case SQL_ERROR_6872:
+		case SQL_ERROR_6873:
+		case SQL_ERROR_6874:
+		case SQL_ERROR_6875:
+		case SQL_ERROR_6876:
 			{
 				elog(DEBUG1, "TSQL TXN is_batch_txn_aborting_error %d", latest_error_code);
 				return true;
@@ -328,6 +339,26 @@ is_txn_aborting_compilation_error(int sql_error_code)
 {
 	switch (sql_error_code)
 	{
+			/*
+			 * WITH XMLNAMESPACES and XQuery namespace errors. 1038 is mapped
+			 * only for an empty WITH XMLNAMESPACES prefix, which T-SQL
+			 * follows with 6877.
+			 */
+		case SQL_ERROR_1038:
+		case SQL_ERROR_2229:
+		case SQL_ERROR_6846:
+		case SQL_ERROR_6869:
+		case SQL_ERROR_6870:
+		case SQL_ERROR_6871:
+		case SQL_ERROR_6872:
+		case SQL_ERROR_6873:
+		case SQL_ERROR_6874:
+		case SQL_ERROR_6875:
+		case SQL_ERROR_6876:
+			{
+				elog(DEBUG1, "TSQL TXN is_txn_aborting_compilation_error %d", sql_error_code);
+				return true;
+			}
 		default:
 			break;
 	}
