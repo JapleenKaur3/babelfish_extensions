@@ -2471,11 +2471,13 @@ GO
 WITH XMLNAMESPACES("" AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
 GO
 -- 53.7 The clause ahead of INSERT and UPDATE. T-SQL returns
--- 1 <Row xmlns:a="urn:up" a:x="2"/>
+-- 1 <Row xmlns:a="urn:dq" a:x="1"/>, then 1 <Row xmlns:a="urn:up" a:x="2"/>
 CREATE TABLE #forxml_ns_dq_t (id INT, x NVARCHAR(200));
 GO
 WITH XMLNAMESPACES("urn:dq" AS a)
 INSERT INTO #forxml_ns_dq_t SELECT 1, (SELECT 1 AS [a:x] FOR XML RAW('Row'));
+GO
+SELECT id, x FROM #forxml_ns_dq_t;
 GO
 WITH XMLNAMESPACES("urn:up" AS a)
 UPDATE #forxml_ns_dq_t SET x = (SELECT 2 AS [a:x] FOR XML RAW('Row')) WHERE id = 1;
