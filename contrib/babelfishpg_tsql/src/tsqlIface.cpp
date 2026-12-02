@@ -1221,7 +1221,7 @@ build_xmlnamespace_context(
 		 * this after the prefix, so it sits here.
 		 *
 		 * T-SQL shows a message argument that holds U+FFFF cut right after
-		 * it, with its last three characters turned into dots.
+		 * it, with its last three UTF-16 units turned into dots.
 		 *
 		 * The URI is a substring of the batch text, which the server has
 		 * already verified as UTF-8, cut only at ASCII bytes. So EF BF is
@@ -1234,6 +1234,11 @@ build_xmlnamespace_context(
 
 			if (cut == std::string::npos)
 				return s;
+			/*
+			 * T-SQL drops three UTF-16 units, so a character outside the BMP
+			 * counts two, and when the cut falls inside one its high
+			 * surrogate stays, shown as the replacement character.
+			 */
 			t = s.substr(0, cut + 3);
 			while (dots < 3 && !t.empty())
 			{
@@ -1241,8 +1246,22 @@ build_xmlnamespace_context(
 
 				while (j > 0 && ((unsigned char) t[j] & 0xC0) == 0x80)
 					j--;
-				t.erase(j);
-				dots++;
+				if ((unsigned char) t[j] >= 0xF0)
+				{
+					t.erase(j);
+					if (dots == 2)
+					{
+						t += "\xEF\xBF\xBD";
+						dots++;
+					}
+					else
+						dots += 2;
+				}
+				else
+				{
+					t.erase(j);
+					dots++;
+				}
 			}
 			return t + std::string(dots, '.');
 		};

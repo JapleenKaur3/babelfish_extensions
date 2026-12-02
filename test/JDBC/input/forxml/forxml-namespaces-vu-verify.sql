@@ -2366,3 +2366,15 @@ GO
 DECLARE @x XML = (SELECT EmpID AS id, 'en' AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 1 FOR XML RAW, TYPE);
 SELECT @x.value('(/row/@xml:lang)[1]', 'VARCHAR(5)');
 GO
+-- 50.18 The URI cut at U+FFFF counts UTF-16 units: a character outside the
+-- BMP is two, and a cut through it leaves its high surrogate. T-SQL shows
+-- 'a...', 'ab' + U+FFFD + '...' and 'abc😀...' (T-SQL 6875, 0xD83D)
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''a😀' + NCHAR(65535) + N''' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''ab😀x' + NCHAR(65535) + N''' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''abc😀de' + NCHAR(65535) + N''' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO

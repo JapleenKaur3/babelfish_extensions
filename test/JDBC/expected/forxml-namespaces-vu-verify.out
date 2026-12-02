@@ -4089,3 +4089,27 @@ varchar
 en
 ~~END~~
 
+-- 50.18 The URI cut at U+FFFF counts UTF-16 units: a character outside the
+-- BMP is two, and a cut through it leaves its high surrogate. T-SQL shows
+-- 'a...', 'ab' + U+FFFD + '...' and 'abc😀...' (T-SQL 6875, 0xD83D)
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''a😀' + NCHAR(65535) + N''' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'a...' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''ab😀x' + NCHAR(65535) + N''' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'ab�...' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''abc😀de' + NCHAR(65535) + N''' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'abc😀...' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
