@@ -1479,13 +1479,109 @@ xml_method_namespace_array(antlr4::ParserRuleContext *ctx,
 #define XQUERY_URI_QUOTE_UNITS 127
 
 /*
- * Check the URI literal of a prolog "declare namespace p = ...", which starts
- * at xq[start], as T-SQL does when it compiles the XQuery. The doubling of
- * the delimiter is undone and the whitespace collapsed as for a
- * WITH XMLNAMESPACES URI; an empty result raises 2348, one longer than
- * XQUERY_MAX_URI_LENGTH UTF-16 code units raises 2208. The 2208 message
- * quotes the first XQUERY_URI_QUOTE_UNITS code units of the URI as written.
- * Anything other than a string literal is left to the XQuery evaluation.
+ * Expand the predefined entity references (&lt; &gt; &amp; &quot; &apos;) and
+ * the character references (&#N; &#xH;) of an XQuery string literal, as T-SQL
+ * does for the URI of a prolog namespace declaration. Returns false, leaving
+ * 'out' unset, for a reference that is not one of these or does not denote
+ * an XML character. The same expansion is in bbf_xml_take_prolog (xml.c).
+ */
+static bool
+expand_xquery_references(const std::string &in, std::string &out)
+{
+	std::string res;
+
+	res.reserve(in.size());
+	for (size_t i = 0; i < in.size(); i++)
+	{
+		size_t		semi;
+		std::string ref;
+		uint32_t	cp = 0;
+
+		if (in[i] != '&')
+		{
+			res += in[i];
+			continue;
+		}
+		semi = in.find(';', i + 1);
+		if (semi == std::string::npos)
+			return false;
+		ref = in.substr(i + 1, semi - i - 1);
+		if (ref == "lt")
+			res += '<';
+		else if (ref == "gt")
+			res += '>';
+		else if (ref == "amp")
+			res += '&';
+		else if (ref == "quot")
+			res += '"';
+		else if (ref == "apos")
+			res += '\'';
+		else if (ref.size() > 1 && ref[0] == '#')
+		{
+			bool		hex = (ref[1] == 'x');
+			size_t		k = hex ? 2 : 1;
+
+			if (k >= ref.size())
+				return false;
+			for (; k < ref.size(); k++)
+			{
+				int			d;
+
+				if (isdigit((unsigned char) ref[k]))
+					d = ref[k] - '0';
+				else if (hex && isxdigit((unsigned char) ref[k]))
+					d = tolower((unsigned char) ref[k]) - 'a' + 10;
+				else
+					return false;
+				cp = cp * (hex ? 16 : 10) + d;
+				if (cp > 0x10FFFF)
+					return false;
+			}
+			/* an XML 1.0 character */
+			if (!(cp == 0x9 || cp == 0xA || cp == 0xD ||
+				  (cp >= 0x20 && cp <= 0xD7FF) ||
+				  (cp >= 0xE000 && cp <= 0xFFFD) ||
+				  (cp >= 0x10000 && cp <= 0x10FFFF)))
+				return false;
+			if (cp < 0x80)
+				res += (char) cp;
+			else if (cp < 0x800)
+			{
+				res += (char) (0xC0 | (cp >> 6));
+				res += (char) (0x80 | (cp & 0x3F));
+			}
+			else if (cp < 0x10000)
+			{
+				res += (char) (0xE0 | (cp >> 12));
+				res += (char) (0x80 | ((cp >> 6) & 0x3F));
+				res += (char) (0x80 | (cp & 0x3F));
+			}
+			else
+			{
+				res += (char) (0xF0 | (cp >> 18));
+				res += (char) (0x80 | ((cp >> 12) & 0x3F));
+				res += (char) (0x80 | ((cp >> 6) & 0x3F));
+				res += (char) (0x80 | (cp & 0x3F));
+			}
+		}
+		else
+			return false;
+		i = semi;
+	}
+	out = res;
+	return true;
+}
+
+/*
+ * Check the URI literal of a prolog namespace declaration, which starts at
+ * xq[start], as T-SQL does when it compiles the XQuery. The doubling of the
+ * delimiter is undone, the entity and character references are expanded and
+ * the whitespace is collapsed as for a WITH XMLNAMESPACES URI; an empty result
+ * raises 2348, one longer than XQUERY_MAX_URI_LENGTH UTF-16 code units raises
+ * 2208. The 2208 message quotes the first XQUERY_URI_QUOTE_UNITS code units
+ * of the expanded URI, before the collapse. Anything other than a string
+ * literal, or one with a reference T-SQL would reject, is left to the XQuery
+ * evaluation.
  */
 static void
 check_prolog_namespace_uri(const std::string &xq, size_t start,
@@ -1512,6 +1608,8 @@ check_prolog_namespace_uri(const std::string &xq, size_t start,
 	}
 	if (i >= n)
 		return;					/* unterminated; the evaluation reports it */
+	if (!expand_xquery_references(uri, uri))
+		return;
 
 	std::string collapsed = collapse_uri_whitespace(uri);
 
@@ -1560,7 +1658,9 @@ check_prolog_namespace_uri(const std::string &xq, size_t start,
 
 /*
  * T-SQL binds every prefix of an XML method's XQuery when the batch or the
- * routine is compiled, and raises 2229 for one that is not bound. Bound are
+ * routine is compiled, and raises 2229 for one that is not bound. The URI of
+ * each prolog namespace declaration is checked on the way, so its 2348 or
+ * 2208 comes before a 2229 later in the text. Bound are
  * the clause's prefixes ('declared'), the prefixes XQuery predefines, and
  * those of a prolog "declare namespace p". String literals, comments and
  * variable names hold no prefix. A direct element constructor can bind
@@ -1584,14 +1684,37 @@ check_xquery_prefixes(const std::string &xq,
 	auto name_char = [&](unsigned char c) {
 		return name_start(c) || isdigit(c) || c == '-' || c == '.';
 	};
-	auto skip_space = [&](size_t k) {
-		while (k < n && isspace(at(k)))
-			k++;
-		return k;
-	};
 	auto read_name = [&](size_t k) {
 		while (k < n && name_char(at(k)))
 			k++;
+		return k;
+	};
+	/* XML whitespace and XQuery comments, between the parts of a prolog */
+	auto skip_prolog_space = [&](size_t k) {
+		while (k < n)
+		{
+			if (at(k) == ' ' || at(k) == '\t' || at(k) == '\n' ||
+				at(k) == '\r')
+				k++;
+			else if (at(k) == '(' && at(k + 1) == ':')
+			{
+				int			depth = 1;
+
+				for (k += 2; k < n && depth > 0;)
+				{
+					if ((at(k) == '(' && at(k + 1) == ':') ||
+						(at(k) == ':' && at(k + 1) == ')'))
+					{
+						depth += (at(k) == '(') ? 1 : -1;
+						k += 2;
+					}
+					else
+						k++;
+				}
+			}
+			else
+				break;
+		}
 		return k;
 	};
 
@@ -1677,25 +1800,41 @@ check_xquery_prefixes(const std::string &xq,
 			{
 				if (name == "declare")
 				{
-					size_t		k = skip_space(end);
+					size_t		k = skip_prolog_space(end);
 					size_t		k_end = read_name(k);
 
 					if (k > end && xq.compare(k, k_end - k, "namespace") == 0)
 					{
-						size_t		p_start = skip_space(k_end);
+						size_t		p_start = skip_prolog_space(k_end);
 						size_t		p_end = read_name(p_start);
 
 						if (p_start > k_end && p_end > p_start &&
 							name_start(at(p_start)))
 						{
-							size_t		eq = skip_space(p_end);
+							size_t		eq = skip_prolog_space(p_end);
 
 							bound.insert(xq.substr(p_start, p_end - p_start));
 							if (at(eq) == '=')
 								check_prolog_namespace_uri(xq,
-														   skip_space(eq + 1),
+														   skip_prolog_space(eq + 1),
 														   method, where);
 						}
+					}
+					else if (k > end &&
+							 xq.compare(k, k_end - k, "default") == 0)
+					{
+						/* declare default element namespace "uri" */
+						size_t		e = skip_prolog_space(k_end);
+						size_t		e_end = read_name(e);
+						size_t		ns = skip_prolog_space(e_end);
+						size_t		ns_end = read_name(ns);
+
+						if (e > k_end && ns > e_end &&
+							xq.compare(e, e_end - e, "element") == 0 &&
+							xq.compare(ns, ns_end - ns, "namespace") == 0)
+							check_prolog_namespace_uri(xq,
+													   skip_prolog_space(ns_end),
+													   method, where);
 					}
 				}
 				i = end;

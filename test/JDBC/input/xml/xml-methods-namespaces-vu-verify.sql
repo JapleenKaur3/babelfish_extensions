@@ -2355,7 +2355,8 @@ DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declar
     + REPLICATE(CAST(N'😀' AS NVARCHAR(MAX)), 501) + N'"; /r/p:n'')';
 EXEC (@q);
 GO
--- 46.15 In a procedure body the CREATE is rejected (T-SQL 2348, then 2812)
+-- 46.15 In a procedure body the CREATE is rejected (T-SQL 2348, then 2812;
+-- Babelfish reports the missing procedure with 33557097)
 CREATE PROCEDURE xmlns_methods_prolog_proc AS
 BEGIN
     DECLARE @x XML = '<r/>';
@@ -2381,4 +2382,40 @@ SELECT @@TRANCOUNT AS after_catch;
 GO
 SELECT @@TRANCOUNT AS trancount;
 IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 46.17 References are expanded before the length is measured: &amp; and
+-- 999 more are 1000 (T-SQL 0), &amp; and 1000 more are 1001 (T-SQL 2208,
+-- quoting the expanded text)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="&amp;'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 999) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="&amp;'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 1000) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+-- 46.18 A character reference to a space is whitespace (T-SQL 2348)
+DECLARE @x XML = '<r/>';
+SELECT @x.exist('declare namespace p="&#x20;"; /r/p:n');
+GO
+-- 46.19 A comment between = and the URI (T-SQL 2348)
+DECLARE @x XML = '<r/>';
+SELECT @x.exist('declare namespace p = (: c :) ""; /r/p:n');
+GO
+-- 46.20 The default element namespace (T-SQL 2348, then 2208)
+DECLARE @x XML = '<r/>';
+SELECT @x.exist('declare default element namespace ""; /r');
+GO
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare default element namespace "'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 1001) + N'"; /r'')';
+EXEC (@q);
+GO
+-- 46.21 The URI is bound with its whitespace collapsed (T-SQL 1)
+DECLARE @x XML = '<r xmlns:p="urn:p"><p:n/></r>';
+SELECT @x.exist('declare namespace q="  urn:p  "; /r/q:n');
+GO
+-- 46.22 ... and its references expanded (T-SQL 1, 1)
+DECLARE @x XML = '<r xmlns:p="urn:ab"><p:n>1</p:n></r>';
+SELECT @x.exist('declare namespace q="urn:a&#98;"; /r/q:n') AS e,
+       (SELECT COUNT(*) FROM @x.nodes('declare namespace q="urn:&#x61;b"; /r/q:n') AS t(c)) AS c;
 GO

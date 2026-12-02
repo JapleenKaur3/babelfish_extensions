@@ -2188,6 +2188,127 @@ bbf_xml_rewrite_doubled_quotes(const char *s)
 }
 
 /*
+ * bbf_xml_normalize_prolog_uri
+ * Turn the text of a prolog namespace URI literal, its doubled delimiters
+ * already undone, into the URI T-SQL binds: the predefined entity references
+ * (&lt; &gt; &amp; &quot; &apos;) and the character references (&#N; &#xH;)
+ * are expanded, then TAB, LF and CR become spaces, runs of spaces become one
+ * and both ends are trimmed. A reference T-SQL would reject leaves the text
+ * as it is. The same expansion is in expand_xquery_references (tsqlIface.cpp).
+ * *uri is replaced by a palloc'd string when anything changes.
+ */
+static void
+bbf_xml_normalize_prolog_uri(const char **uri, int *uri_len)
+{
+	const char *in = *uri;
+	int			len = *uri_len;
+	char	   *buf;
+	int			n = 0;
+	int			i;
+	bool		pending_space = false;
+	StringInfoData exp;
+
+	/* nothing to do for the usual URI: no reference, no space to collapse */
+	for (i = 0; i < len; i++)
+	{
+		if (in[i] == '&' || in[i] == '\t' || in[i] == '\n' || in[i] == '\r' ||
+			(in[i] == ' ' && (i == 0 || i == len - 1 || in[i + 1] == ' ')))
+			break;
+	}
+	if (i == len)
+		return;
+
+	initStringInfo(&exp);
+	for (i = 0; i < len; i++)
+	{
+		const char *semi;
+		int			rlen;
+		pg_wchar	cp = 0;
+
+		CHECK_FOR_INTERRUPTS();
+		if (in[i] != '&')
+		{
+			appendStringInfoChar(&exp, in[i]);
+			continue;
+		}
+		semi = memchr(in + i + 1, ';', len - i - 1);
+		if (semi == NULL)
+			goto keep;
+		rlen = semi - (in + i + 1);
+		if (rlen == 2 && strncmp(in + i + 1, "lt", 2) == 0)
+			appendStringInfoChar(&exp, '<');
+		else if (rlen == 2 && strncmp(in + i + 1, "gt", 2) == 0)
+			appendStringInfoChar(&exp, '>');
+		else if (rlen == 3 && strncmp(in + i + 1, "amp", 3) == 0)
+			appendStringInfoChar(&exp, '&');
+		else if (rlen == 4 && strncmp(in + i + 1, "quot", 4) == 0)
+			appendStringInfoChar(&exp, '"');
+		else if (rlen == 4 && strncmp(in + i + 1, "apos", 4) == 0)
+			appendStringInfoChar(&exp, '\'');
+		else if (rlen > 1 && in[i + 1] == '#')
+		{
+			bool		hex = (in[i + 2] == 'x');
+			int			k = hex ? 2 : 1;
+			unsigned char utf8[8];
+
+			if (k >= rlen)
+				goto keep;
+			for (; k < rlen; k++)
+			{
+				unsigned char c = (unsigned char) in[i + 1 + k];
+				int			d;
+
+				if (isdigit(c))
+					d = c - '0';
+				else if (hex && isxdigit(c))
+					d = tolower(c) - 'a' + 10;
+				else
+					goto keep;
+				cp = cp * (hex ? 16 : 10) + d;
+				if (cp > 0x10FFFF)
+					goto keep;
+			}
+			/* an XML 1.0 character */
+			if (!(cp == 0x9 || cp == 0xA || cp == 0xD ||
+				  (cp >= 0x20 && cp <= 0xD7FF) ||
+				  (cp >= 0xE000 && cp <= 0xFFFD) ||
+				  (cp >= 0x10000 && cp <= 0x10FFFF)))
+				goto keep;
+			unicode_to_utf8(cp, utf8);
+			appendBinaryStringInfo(&exp, (char *) utf8, pg_utf_mblen(utf8));
+		}
+		else
+			goto keep;
+		i += rlen + 1;
+	}
+
+	/* collapse the whitespace, as for a WITH XMLNAMESPACES URI */
+	buf = palloc(exp.len + 1);
+	for (i = 0; i < exp.len; i++)
+	{
+		char		c = exp.data[i];
+
+		if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
+		{
+			pending_space = true;
+			continue;
+		}
+		if (pending_space && n > 0)
+			buf[n++] = ' ';
+		pending_space = false;
+		buf[n++] = c;
+	}
+	buf[n] = '\0';
+	pfree(exp.data);
+	*uri = buf;
+	*uri_len = n;
+	return;
+
+keep:
+	pfree(exp.data);
+}
+
+/*
  * bbf_xml_take_prolog
  * Take a leading XQuery prolog of namespace declarations
  * (declare namespace p = "uri";) out of the query, since XPath 1.0 has none.
@@ -2300,6 +2421,9 @@ bbf_xml_take_prolog(const char *xpath, ArrayType **namespaces,
 			}
 			uri = buf;
 		}
+
+		/* the URI it denotes: references expanded, whitespace collapsed */
+		bbf_xml_normalize_prolog_uri(&uri, &uri_len);
 
 		/* the first declaration of xmlns, or of xml or its URI elsewhere */
 		is_xml_prefix = (name_len == 3 && strncmp(name, "xml", 3) == 0);

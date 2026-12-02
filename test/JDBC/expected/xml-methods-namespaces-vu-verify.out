@@ -4270,7 +4270,8 @@ GO
 
 ~~ERROR (Message: XQuery [exist()]: The URI that starts with '😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀�...' is too long. Maximum allowed length is 1000 characters.)~~
 
--- 46.15 In a procedure body the CREATE is rejected (T-SQL 2348, then 2812)
+-- 46.15 In a procedure body the CREATE is rejected (T-SQL 2348, then 2812;
+-- Babelfish reports the missing procedure with 33557097)
 CREATE PROCEDURE xmlns_methods_prolog_proc AS
 BEGIN
     DECLARE @x XML = '<r/>';
@@ -4322,5 +4323,76 @@ GO
 ~~START~~
 int
 0
+~~END~~
+
+-- 46.17 References are expanded before the length is measured: &amp; and
+-- 999 more are 1000 (T-SQL 0), &amp; and 1000 more are 1001 (T-SQL 2208,
+-- quoting the expanded text)
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="&amp;'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 999) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+~~START~~
+bit
+0
+~~END~~
+
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare namespace p="&amp;'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 1000) + N'"; /r/p:n'')';
+EXEC (@q);
+GO
+~~ERROR (Code: 2208)~~
+
+~~ERROR (Message: XQuery [exist()]: The URI that starts with '&uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu...' is too long. Maximum allowed length is 1000 characters.)~~
+
+-- 46.18 A character reference to a space is whitespace (T-SQL 2348)
+DECLARE @x XML = '<r/>';
+SELECT @x.exist('declare namespace p="&#x20;"; /r/p:n');
+GO
+~~ERROR (Code: 2348)~~
+
+~~ERROR (Message: XQuery [exist()]: A namespace URI should contain at least one non-whitespace character.)~~
+
+-- 46.19 A comment between = and the URI (T-SQL 2348)
+DECLARE @x XML = '<r/>';
+SELECT @x.exist('declare namespace p = (: c :) ""; /r/p:n');
+GO
+~~ERROR (Code: 2348)~~
+
+~~ERROR (Message: XQuery [exist()]: A namespace URI should contain at least one non-whitespace character.)~~
+
+-- 46.20 The default element namespace (T-SQL 2348, then 2208)
+DECLARE @x XML = '<r/>';
+SELECT @x.exist('declare default element namespace ""; /r');
+GO
+~~ERROR (Code: 2348)~~
+
+~~ERROR (Message: XQuery [exist()]: A namespace URI should contain at least one non-whitespace character.)~~
+
+DECLARE @q NVARCHAR(MAX) = N'DECLARE @x XML = ''<r/>''; SELECT @x.exist(''declare default element namespace "'
+    + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 1001) + N'"; /r'')';
+EXEC (@q);
+GO
+~~ERROR (Code: 2208)~~
+
+~~ERROR (Message: XQuery [exist()]: The URI that starts with 'uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu...' is too long. Maximum allowed length is 1000 characters.)~~
+
+-- 46.21 The URI is bound with its whitespace collapsed (T-SQL 1)
+DECLARE @x XML = '<r xmlns:p="urn:p"><p:n/></r>';
+SELECT @x.exist('declare namespace q="  urn:p  "; /r/q:n');
+GO
+~~START~~
+bit
+1
+~~END~~
+
+-- 46.22 ... and its references expanded (T-SQL 1, 1)
+DECLARE @x XML = '<r xmlns:p="urn:ab"><p:n>1</p:n></r>';
+SELECT @x.exist('declare namespace q="urn:a&#98;"; /r/q:n') AS e,
+       (SELECT COUNT(*) FROM @x.nodes('declare namespace q="urn:&#x61;b"; /r/q:n') AS t(c)) AS c;
+GO
+~~START~~
+bit#!#int
+1#!#1
 ~~END~~
 
