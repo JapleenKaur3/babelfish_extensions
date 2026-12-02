@@ -74,7 +74,6 @@ override_txn_behaviour(PLtsql_stmt *stmt)
 	return override_flag;
 }
 
-/* error could be ignored within exec_stmt_execsql */
 /*
  * Errors that roll back the transaction when no CATCH handles them, but leave
  * it committable inside CATCH. T-SQL follows 1038 for an empty
@@ -99,6 +98,7 @@ is_uncaught_txn_aborting_error(uint8_t override_flag)
 	}
 }
 
+/* error could be ignored within exec_stmt_execsql */
 bool
 is_ignorable_error(int pg_error_code, uint8_t override_flag)
 {

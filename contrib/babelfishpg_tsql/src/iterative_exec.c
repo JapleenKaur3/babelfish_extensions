@@ -1140,9 +1140,14 @@ abort_transaction(PLtsql_execstate *estate, ErrorData *edata, uint8_t override_f
 	if (is_batch_txn_aborting_error(edata->sqlerrcode, override_flag))
 		return true;
 
-	/* Errors which terminate the transaction unless a CATCH handles them */
+	/*
+	 * Errors which terminate the transaction unless a CATCH handles them. One
+	 * a CATCH re-throws was handled there and leaves the transaction as the
+	 * CATCH left it.
+	 */
 	if (is_uncaught_txn_aborting_error(override_flag) &&
-		!is_part_of_pltsql_trycatch_block(estate))
+		!is_part_of_pltsql_trycatch_block(estate) &&
+		!exec_state_call_stack->error_data.rethrow_error)
 		return true;
 
 	/*

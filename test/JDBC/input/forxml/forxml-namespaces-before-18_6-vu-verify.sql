@@ -2629,3 +2629,44 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 GO
 DROP TABLE forxml_ns_txn_t;
 GO
+-- 54.14 Re-thrown from CATCH, the transaction CATCH kept stays open
+-- (T-SQL 1038, then 1)
+BEGIN TRAN;
+BEGIN TRY
+    EXEC (N'WITH XMLNAMESPACES(''urn:a'' AS []) SELECT 1 AS x FOR XML RAW');
+END TRY
+BEGIN CATCH
+    THROW;
+END CATCH
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.15 Raised inside CATCH with no outer TRY: rolled back (T-SQL 1038 and
+-- 6877, then 0; Babelfish raises only 1038)
+BEGIN TRAN;
+BEGIN TRY
+    SELECT 1 / 0;
+END TRY
+BEGIN CATCH
+    EXEC (N'WITH XMLNAMESPACES(''urn:a'' AS []) SELECT 1 AS x FOR XML RAW');
+END CATCH
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.16 A CREATE PROCEDURE rejected for an empty prefix rolls back the open
+-- transaction (T-SQL 1038 and 6877, then 0 0; Babelfish raises only 1038)
+CREATE TABLE forxml_ns_txn_t2 (a INT);
+GO
+BEGIN TRAN;
+INSERT INTO forxml_ns_txn_t2 VALUES (1);
+GO
+CREATE PROCEDURE forxml_ns_txn_bad2 AS
+    WITH XMLNAMESPACES('urn:a' AS []) SELECT 1 AS x FOR XML RAW;
+GO
+SELECT @@TRANCOUNT AS trancount, (SELECT COUNT(*) FROM forxml_ns_txn_t2) AS cnt;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+DROP TABLE forxml_ns_txn_t2;
+GO
