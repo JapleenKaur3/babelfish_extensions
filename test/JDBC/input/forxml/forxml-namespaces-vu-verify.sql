@@ -2595,3 +2595,51 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 GO
 DROP PROCEDURE forxml_ns_txn_proc;
 GO
+-- 54.10 An empty prefix in dynamic SQL, no TRY: the transaction is rolled
+-- back (T-SQL 1038 and 6877, then 0; Babelfish raises only 1038)
+BEGIN TRAN;
+EXEC (N'WITH XMLNAMESPACES(''urn:a'' AS []) SELECT 1 AS x FOR XML RAW');
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.11 The same in a procedure (T-SQL 1038 and 6877, then 0)
+CREATE PROCEDURE forxml_ns_txn_proc2 AS
+    EXEC (N'WITH XMLNAMESPACES(''urn:a'' AS []) SELECT 1 AS x FOR XML RAW');
+GO
+BEGIN TRAN;
+EXEC forxml_ns_txn_proc2;
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+-- 54.12 The procedure called inside TRY: still committable (T-SQL 1038 1 1,
+-- then 1)
+BEGIN TRAN;
+BEGIN TRY
+    EXEC forxml_ns_txn_proc2;
+END TRY
+BEGIN CATCH
+    SELECT ERROR_NUMBER() AS num, @@TRANCOUNT AS trancount, XACT_STATE() AS xstate;
+END CATCH
+GO
+SELECT @@TRANCOUNT AS trancount;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+DROP PROCEDURE forxml_ns_txn_proc2;
+GO
+-- 54.13 A CREATE PROCEDURE rejected for its clause rolls back the open
+-- transaction and its insert (T-SQL 6869, then 0 0)
+CREATE TABLE forxml_ns_txn_t (a INT);
+GO
+BEGIN TRAN;
+INSERT INTO forxml_ns_txn_t VALUES (1);
+GO
+CREATE PROCEDURE forxml_ns_txn_bad AS
+    WITH XMLNAMESPACES('urn:a' AS a, 'urn:b' AS a) SELECT 1 AS x FOR XML RAW;
+GO
+SELECT @@TRANCOUNT AS trancount, (SELECT COUNT(*) FROM forxml_ns_txn_t) AS cnt;
+IF @@TRANCOUNT > 0 ROLLBACK;
+GO
+DROP TABLE forxml_ns_txn_t;
+GO

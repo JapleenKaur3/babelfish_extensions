@@ -1140,6 +1140,11 @@ abort_transaction(PLtsql_execstate *estate, ErrorData *edata, uint8_t override_f
 	if (is_batch_txn_aborting_error(edata->sqlerrcode, override_flag))
 		return true;
 
+	/* Errors which terminate the transaction unless a CATCH handles them */
+	if (is_uncaught_txn_aborting_error(override_flag) &&
+		!is_part_of_pltsql_trycatch_block(estate))
+		return true;
+
 	/*
 	 * If error is raised inside trigger execution then default behaviour is
 	 * to rollback the transaction.

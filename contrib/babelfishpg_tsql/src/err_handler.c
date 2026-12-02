@@ -75,6 +75,30 @@ override_txn_behaviour(PLtsql_stmt *stmt)
 }
 
 /* error could be ignored within exec_stmt_execsql */
+/*
+ * Errors that roll back the transaction when no CATCH handles them, but leave
+ * it committable inside CATCH. T-SQL follows 1038 for an empty
+ * WITH XMLNAMESPACES prefix, the only use mapped to 1038, with 6877, which
+ * rolls the transaction back unless the 1038 is caught.
+ */
+bool
+is_uncaught_txn_aborting_error(uint8_t override_flag)
+{
+	if (override_flag)
+		return false;
+
+	switch (latest_error_code)
+	{
+		case SQL_ERROR_1038:
+			{
+				elog(DEBUG1, "TSQL TXN is_uncaught_txn_aborting_error %d", latest_error_code);
+				return true;
+			}
+		default:
+			return false;
+	}
+}
+
 bool
 is_ignorable_error(int pg_error_code, uint8_t override_flag)
 {
