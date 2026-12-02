@@ -3818,3 +3818,274 @@ GO
 
 ~~ERROR (Message: XML name space prefix 'ns1' declaration is missing for FOR XML row name 'ns1:r'.)~~
 
+-- ============================================
+-- SECTION 50: Characters outside the BMP in a namespace URI
+-- T-SQL rejects them (T-SQL 6875) and reports the first one by its high
+-- surrogate, shown as the replacement character. The check runs in order
+-- with the other invalid characters, after the URI length and the prefix
+-- checks.
+-- ============================================
+-- 50.1 A character outside the BMP (T-SQL 6875, 0xD83D)
+WITH XMLNAMESPACES(N'urn:😀' AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.2 At the start of the URI (T-SQL 6875, 0xD83D)
+WITH XMLNAMESPACES(N'😀urn' AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI '😀urn' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.3 Two of them: the first is reported (T-SQL 6875, 0xD83D)
+WITH XMLNAMESPACES(N'urn:a😀b😀c' AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:a😀b😀c' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.4 A supplementary CJK character (T-SQL 6875, 0xD840)
+WITH XMLNAMESPACES(N'urn:𠀀' AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:𠀀' used in WITH XMLNAMESPACES is invalid. '�'(0xD840) is the first character at fault.)~~
+
+-- 50.5 A literal without N (T-SQL 6875, 0xD83D)
+WITH XMLNAMESPACES('urn:😀' AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.6 DEFAULT (T-SQL 6875, 0xD83D)
+WITH XMLNAMESPACES(DEFAULT N'urn:😀') SELECT 1 AS x FOR XML RAW('Row');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.7 With an XML method and with PATH (T-SQL 6875, 0xD83D)
+DECLARE @x XML = '<r/>';
+WITH XMLNAMESPACES(N'urn:😀' AS a) SELECT @x.exist('/a:r');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+WITH XMLNAMESPACES(N'urn:😀' AS a) SELECT 1 AS [a:x] FOR XML PATH('Row');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.8 The prefix checks come first: invalid prefix (T-SQL 6870), xmlns
+-- (T-SQL 6871), xml (T-SQL 6872)
+WITH XMLNAMESPACES(N'urn:😀' AS [1a]) SELECT 1 AS x FOR XML RAW;
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: Prefix '1a' used in WITH XMLNAMESPACES clause contains an invalid XML identifier. '1'(0x0031) is the first character at fault.)~~
+
+WITH XMLNAMESPACES(N'urn:😀' AS xmlns) SELECT 1 AS x FOR XML RAW;
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: Prefix 'xmlns' used in WITH XMLNAMESPACES is reserved and cannot be used as a user-defined prefix.)~~
+
+WITH XMLNAMESPACES(N'urn:😀' AS xml) SELECT 1 AS x FOR XML RAW;
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: XML namespace prefix 'xml' can only be associated with the URI http://www.w3.org/XML/1998/namespace. This URI cannot be used with other prefixes.)~~
+
+-- 50.9 So does a repeated prefix (T-SQL 6869)
+WITH XMLNAMESPACES('urn:x' AS a, N'urn:😀' AS a) SELECT 1 AS x FOR XML RAW;
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: Attempt to redefine namespace prefix 'a')~~
+
+-- 50.10 The first declaration in error is reported (T-SQL 6875)
+WITH XMLNAMESPACES(N'urn:😀' AS a, 'urn:x' AS a) SELECT 1 AS x FOR XML RAW;
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.11 In order with a control character: the earlier one is reported
+-- (T-SQL 6875, 0x0001 and then 0xD83D)
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''urn:' + NCHAR(1) + N'x😀'' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:x😀' used in WITH XMLNAMESPACES is invalid. ''(0x0001) is the first character at fault.)~~
+
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''urn:😀x' + NCHAR(1) + N''' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:😀x' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.12 ...and with U+FFFF, which T-SQL shows cut (T-SQL 6875, 0xFFFF)
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''urn:' + NCHAR(65535) + N'😀'' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'ur...' used in WITH XMLNAMESPACES is invalid. '.'(0xFFFF) is the first character at fault.)~~
+
+-- 50.13 The length is checked first: 998 characters and one outside the
+-- BMP make 1000 (T-SQL 6875), 999 make 1001 (T-SQL 6876)
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''' + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 998) + N'😀'' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''' + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 999) + N'😀'' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@s);
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI used in WITH XMLNAMESPACES is too long. The maximum length is 1000 characters.)~~
+
+-- 50.14 Shown after the whitespace collapse (T-SQL 6875)
+WITH XMLNAMESPACES(N'   😀   ' AS a) SELECT 1 AS x FOR XML RAW;
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI '😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.15 Characters in the BMP are allowed. T-SQL returns
+-- <Row xmlns:a="urn:é名" a:x="1"/>
+WITH XMLNAMESPACES(N'urn:é名' AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
+GO
+~~START~~
+ntext
+<Row xmlns:a="urn:é名" a:x="1"/>
+~~END~~
+
+-- 50.16 Not caught by TRY, as a compile error (T-SQL 6875)
+BEGIN TRY
+    WITH XMLNAMESPACES(N'urn:😀' AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
+END TRY
+BEGIN CATCH
+    SELECT ERROR_NUMBER(), ERROR_MESSAGE();
+END CATCH
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+-- 50.17 In a procedure body the CREATE is rejected (T-SQL 6875)
+CREATE PROCEDURE forxml_ns_nonbmp_proc AS
+    WITH XMLNAMESPACES(N'urn:😀' AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
+GO
+~~ERROR (Code: 33557097)~~
+
+~~ERROR (Message: URI 'urn:😀' used in WITH XMLNAMESPACES is invalid. '�'(0xD83D) is the first character at fault.)~~
+
+SELECT COUNT(*) FROM sys.procedures WHERE name = 'forxml_ns_nonbmp_proc';
+GO
+~~START~~
+int
+0
+~~END~~
+
+DROP PROCEDURE IF EXISTS forxml_ns_nonbmp_proc;
+GO
+-- ============================================
+-- SECTION 51: The xml prefix in FOR XML RAW and AUTO
+-- With no WITH XMLNAMESPACES clause, or one that declares only xml, T-SQL
+-- doubles the prefix (xml:xml:lang). That name has two colons, so the output
+-- is not namespace-well-formed and T-SQL cannot read it back as xml
+-- (T-SQL 9456). Babelfish emits xml:lang, which T-SQL also emits once the
+-- clause declares any other prefix.
+-- ============================================
+-- 51.1 RAW attribute. T-SQL returns <row id="1" xml:xml:lang="en"/>
+SELECT EmpID AS id, 'en' AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 1 FOR XML RAW;
+GO
+~~START~~
+ntext
+<row id="1" xml:lang="en"/>
+~~END~~
+
+-- 51.2 RAW ELEMENTS XSINIL. T-SQL returns
+-- <row xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><id>3</id><xml:xml:lang xsi:nil="true"/></row>
+SELECT EmpID AS id, EmpName AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 3 FOR XML RAW, ELEMENTS XSINIL;
+GO
+~~START~~
+ntext
+<row xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><id>3</id><xml:lang xsi:nil="true"/></row>
+~~END~~
+
+-- 51.3 RAW with xml in the row and ROOT names. T-SQL returns
+-- <xml:R><xml:Row id="1" xml:xml:lang="en"/></xml:R>
+SELECT EmpID AS id, 'en' AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 1 FOR XML RAW('xml:Row'), ROOT('xml:R');
+GO
+~~START~~
+ntext
+<xml:R><xml:Row id="1" xml:lang="en"/></xml:R>
+~~END~~
+
+-- 51.4 AUTO attribute and ELEMENTS. T-SQL returns
+-- <forxml_ns_employees id="1" xml:xml:lang="en"/> and
+-- <forxml_ns_employees><id>1</id><xml:xml:lang>en</xml:xml:lang></forxml_ns_employees>
+SELECT EmpID AS id, 'en' AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 1 FOR XML AUTO;
+GO
+~~START~~
+ntext
+<forxml_ns_employees id="1" xml:lang="en"/>
+~~END~~
+
+SELECT EmpID AS id, 'en' AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 1 FOR XML AUTO, ELEMENTS;
+GO
+~~START~~
+ntext
+<forxml_ns_employees><id>1</id><xml:lang>en</xml:lang></forxml_ns_employees>
+~~END~~
+
+-- 51.5 A clause that declares only xml. T-SQL returns <row id="1" xml:xml:lang="en"/>
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS xml)
+SELECT EmpID AS id, 'en' AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 1 FOR XML RAW;
+GO
+~~START~~
+ntext
+<row id="1" xml:lang="en"/>
+~~END~~
+
+-- 51.6 With another prefix declared both engines emit xml:lang. T-SQL returns
+-- <a:Row xmlns:a="urn:a" a:id="1" xml:lang="en"/> and
+-- <forxml_ns_employees xmlns:a="urn:a" a:id="1" xml:lang="en"/>
+WITH XMLNAMESPACES('urn:a' AS a)
+SELECT EmpID AS [a:id], 'en' AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 1 FOR XML RAW('a:Row');
+GO
+~~START~~
+ntext
+<a:Row xmlns:a="urn:a" a:id="1" xml:lang="en"/>
+~~END~~
+
+WITH XMLNAMESPACES('urn:a' AS a)
+SELECT EmpID AS [a:id], 'en' AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 1 FOR XML AUTO;
+GO
+~~START~~
+ntext
+<forxml_ns_employees xmlns:a="urn:a" a:id="1" xml:lang="en"/>
+~~END~~
+
+-- 51.7 TYPE: the output can be read back. T-SQL returns NULL, as its own
+-- output names the attribute xml:xml:lang
+DECLARE @x XML = (SELECT EmpID AS id, 'en' AS [xml:lang] FROM forxml_ns_employees WHERE EmpID = 1 FOR XML RAW, TYPE);
+SELECT @x.value('(/row/@xml:lang)[1]', 'VARCHAR(5)');
+GO
+~~START~~
+varchar
+en
+~~END~~
+

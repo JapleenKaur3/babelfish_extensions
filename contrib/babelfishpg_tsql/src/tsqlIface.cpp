@@ -1214,10 +1214,11 @@ build_xmlnamespace_context(
 		}
 
 		/*
-		 * The URI must consist of XML 1.0 characters: C0 controls other than
-		 * TAB, LF and CR (already collapsed to spaces) and U+FFFE/U+FFFF are
-		 * rejected, the first one is reported. T-SQL checks this after the
-		 * prefix, so it sits here.
+		 * The URI must consist of XML 1.0 characters as T-SQL sees them in
+		 * UTF-16: C0 controls other than TAB, LF and CR (already collapsed to
+		 * spaces), U+FFFE/U+FFFF and characters outside the BMP (a surrogate
+		 * pair to T-SQL) are rejected, the first one is reported. T-SQL checks
+		 * this after the prefix, so it sits here.
 		 *
 		 * T-SQL shows a message argument that holds U+FFFF cut right after
 		 * it, with its last three characters turned into dots.
@@ -1254,12 +1255,36 @@ build_xmlnamespace_context(
 							   ((unsigned char) uri[i + 2] == 0xBE ||
 								(unsigned char) uri[i + 2] == 0xBF));
 
-			if (c < 0x20 || is_nonchar)
+			/* A 4-byte sequence is a character outside the BMP */
+			bool is_supplementary = (c >= 0xF0 && i + 3 < uri.size());
+
+			if (c < 0x20 || is_nonchar || is_supplementary)
 			{
-				std::string bad = shown(uri.substr(i, is_nonchar ? 3 : 1));
+				std::string bad;
 				std::string uri_shown = shown(uri);
-				int64_t code = is_nonchar ?
-					(0xFFC0 | ((unsigned char) uri[i + 2] & 0x3F)) : c;
+				int64_t code;
+
+				if (is_supplementary)
+				{
+					/*
+					 * T-SQL works in UTF-16 and reports the high surrogate,
+					 * which no UTF-8 message can hold on its own; its clients
+					 * show it as the replacement character, so send that.
+					 */
+					uint32_t cp = ((c & 0x07) << 18) |
+						(((unsigned char) uri[i + 1] & 0x3F) << 12) |
+						(((unsigned char) uri[i + 2] & 0x3F) << 6) |
+						((unsigned char) uri[i + 3] & 0x3F);
+
+					bad = "\xEF\xBF\xBD";
+					code = 0xD800 + ((cp - 0x10000) >> 10);
+				}
+				else
+				{
+					bad = shown(uri.substr(i, is_nonchar ? 3 : 1));
+					code = is_nonchar ?
+						(0xFFC0 | ((unsigned char) uri[i + 2] & 0x3F)) : c;
+				}
 
 				throw PGErrorWrapperException(ERROR, ERRCODE_SYNTAX_ERROR,
 					format_errmsg("URI '%s' used in WITH XMLNAMESPACES is invalid. "
