@@ -2423,7 +2423,8 @@ GO
 -- ============================================
 -- SECTION 53: A double-quoted URI with QUOTED_IDENTIFIER OFF
 -- With QUOTED_IDENTIFIER OFF a double-quoted literal is a string, so it can
--- be a namespace URI, in FOR XML and in an XML method.
+-- be a namespace URI. T-SQL refuses XML data type methods with
+-- QUOTED_IDENTIFIER OFF (53.8), so only FOR XML uses it.
 -- ============================================
 SET QUOTED_IDENTIFIER OFF;
 GO
@@ -2441,17 +2442,41 @@ GO
 -- T-SQL returns <Row xmlns:a="urn:dq" a:x="hi"/>
 WITH XMLNAMESPACES("urn:dq" AS a) SELECT "hi" AS [a:x] FOR XML RAW('Row');
 GO
--- 53.5 In a procedure created with QUOTED_IDENTIFIER OFF. T-SQL returns
+-- 53.5 In a procedure created with QUOTED_IDENTIFIER OFF, run with it ON:
+-- the procedure keeps the setting it was created with. T-SQL returns
 -- <Row xmlns:a="urn:dq" a:x="1"/>
 CREATE PROCEDURE forxml_ns_dq_proc AS
     WITH XMLNAMESPACES("urn:dq" AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
 GO
+SET QUOTED_IDENTIFIER ON;
+GO
 EXEC forxml_ns_dq_proc;
+GO
+SET QUOTED_IDENTIFIER OFF;
 GO
 DROP PROCEDURE forxml_ns_dq_proc;
 GO
 -- 53.6 Errors still use the URI as written (T-SQL 6874)
 WITH XMLNAMESPACES("" AS a) SELECT 1 AS [a:x] FOR XML RAW('Row');
+GO
+-- 53.7 The clause ahead of INSERT and UPDATE. T-SQL returns
+-- 1 <Row xmlns:a="urn:up" a:x="2"/>
+CREATE TABLE #forxml_ns_dq_t (id INT, x NVARCHAR(200));
+GO
+WITH XMLNAMESPACES("urn:dq" AS a)
+INSERT INTO #forxml_ns_dq_t SELECT 1, (SELECT 1 AS [a:x] FOR XML RAW('Row'));
+GO
+WITH XMLNAMESPACES("urn:up" AS a)
+UPDATE #forxml_ns_dq_t SET x = (SELECT 2 AS [a:x] FOR XML RAW('Row')) WHERE id = 1;
+GO
+SELECT id, x FROM #forxml_ns_dq_t;
+GO
+DROP TABLE #forxml_ns_dq_t;
+GO
+-- 53.8 An XML data type method is refused with QUOTED_IDENTIFIER OFF
+-- (T-SQL 1934, with a longer list of features in the message)
+DECLARE @d XML = '<r xmlns:p="urn:dq"><p:n>1</p:n></r>';
+WITH XMLNAMESPACES("urn:dq" AS p) SELECT @d.value('(/r/p:n)[1]', 'INT') AS v;
 GO
 SET QUOTED_IDENTIFIER ON;
 GO
