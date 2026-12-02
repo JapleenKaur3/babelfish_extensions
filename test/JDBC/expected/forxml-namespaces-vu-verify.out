@@ -2142,8 +2142,7 @@ nvarchar
 -- SECTION 37: Empty namespace prefix
 -- [] and "" strip to an empty prefix, which must not be taken for DEFAULT.
 -- T-SQL rejects it with error 1038 followed by 6877. Babelfish raises only
--- the 1038 text, and every error in this section is reported as 33557097
--- rather than the T-SQL number given in the comment.
+-- 1038.
 -- ============================================
 -- 37.1 AS [] in RAW mode (T-SQL 1038, 6877)
 WITH XMLNAMESPACES('http://example.com/x' AS []) SELECT 1 AS a FOR XML RAW;
@@ -2218,9 +2217,8 @@ GO
 -- SECTION 38: Whitespace in a namespace URI is collapsed
 -- T-SQL treats the URI as xs:anyURI, whose whitespace facet is collapse: TAB,
 -- LF and CR become a space, runs of spaces become one, and both ends are
--- trimmed. A whitespace-only URI is therefore empty (T-SQL 6874). Every error
--- in this section is reported as 33557097 rather than the T-SQL number given
--- in the comment. TAB, LF and CR are built with CHAR() in dynamic SQL.
+-- trimmed. A whitespace-only URI is therefore empty (T-SQL 6874). TAB, LF
+-- and CR are built with CHAR() in dynamic SQL.
 -- ============================================
 -- 38.1 Three spaces (T-SQL 6874)
 WITH XMLNAMESPACES('   ' AS ns1) SELECT 1 AS [ns1:a] FOR XML RAW;
@@ -2551,8 +2549,8 @@ ntext
 -- SECTION 40: Characters XML does not allow in a namespace URI
 -- C0 controls other than TAB, LF and CR, and U+FFFF, are rejected
 -- (T-SQL 6875) with the first one reported, after the whitespace collapse.
--- Babelfish reports every error in this section as 33557097. The characters
--- are built with NCHAR() in dynamic SQL and appear raw in the message.
+-- The characters are built with NCHAR() in dynamic SQL and appear raw in the
+-- message.
 -- ============================================
 -- 40.1 NCHAR(1) in RAW mode (T-SQL 6875, 0x0001)
 DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(''urn:a' + NCHAR(1) + N'b'' AS p) SELECT 1 AS [p:a] FOR XML RAW';
@@ -2715,8 +2713,7 @@ DROP PROCEDURE IF EXISTS forxml_ns_proc9;
 GO
 -- ============================================
 -- SECTION 41: Empty namespace prefix with FOR XML in routine bodies
--- The CREATE is rejected (T-SQL 1038, 6877). Babelfish raises only the 1038
--- text, as error 33557097.
+-- The CREATE is rejected (T-SQL 1038, 6877). Babelfish raises only 1038.
 -- ============================================
 -- 41.1 PATH mode with AS "" (T-SQL 1038, 6877)
 SET QUOTED_IDENTIFIER ON;

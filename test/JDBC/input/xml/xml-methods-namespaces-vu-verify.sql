@@ -688,7 +688,7 @@ GO
 -- ============================================
 -- SECTION 24: Empty namespace prefix in XML methods
 -- [] and "" strip to an empty prefix. T-SQL rejects it with error 1038
--- followed by 6877. Babelfish raises only the 1038 text, as error 33557097.
+-- followed by 6877. Babelfish raises only 1038.
 -- ============================================
 -- 24.1 .query()
 DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:item></root>';
@@ -721,8 +721,8 @@ GO
 -- SECTION 25: Whitespace in a namespace URI in XML methods
 -- The URI is collapsed as xs:anyURI before it is used (see forxml-namespaces
 -- SECTION 38): TAB, LF and CR become a space, runs become one space and both
--- ends are trimmed. A whitespace-only URI is empty (T-SQL 6874, reported here
--- as 33557097). TAB and LF are built with CHAR() in dynamic SQL.
+-- ends are trimmed. A whitespace-only URI is empty (T-SQL 6874). TAB and LF
+-- are built with CHAR() in dynamic SQL.
 -- ============================================
 -- 25.1 .exist() with three spaces (T-SQL 6874)
 DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:item></root>';
@@ -1025,9 +1025,8 @@ END;
 GO
 EXEC xmlns_methods_nsproc_cte;
 GO
--- 27.17 A bad clause in a routine body rejects the CREATE (T-SQL 6874,
--- reported as 33557097), and the next CREATE is not disturbed by anything the
--- failed one left behind
+-- 27.17 A bad clause in a routine body rejects the CREATE (T-SQL 6874), and
+-- the next CREATE is not disturbed by anything the failed one left behind
 CREATE PROCEDURE xmlns_methods_nsproc_bad AS
 BEGIN
     ;WITH XMLNAMESPACES('   ' AS x)
@@ -1376,8 +1375,8 @@ DROP TABLE IF EXISTS xmlns_methods_nsstale;
 GO
 -- ============================================
 -- SECTION 32: Characters XML does not allow in a namespace URI, XML methods
--- The clause is rejected (T-SQL 6875) before any method runs. Babelfish
--- reports 33557097. The characters are built with NCHAR() in dynamic SQL.
+-- The clause is rejected (T-SQL 6875) before any method runs. The characters
+-- are built with NCHAR() in dynamic SQL.
 -- ============================================
 -- 32.1 .exist() with NCHAR(1) (T-SQL 6875)
 DECLARE @s NVARCHAR(MAX) = N'DECLARE @x XML = ''<a/>''; WITH XMLNAMESPACES(''urn:a' + NCHAR(1) + N'b'' AS p) SELECT @x.exist(''/p:a'') AS ex';
@@ -1513,7 +1512,7 @@ DECLARE @x XML = '<r><emp><div>D</div><and>A</and><or>O</or><mod>M</mod></emp></
 SELECT n.c.value('(div)[1]', 'VARCHAR(5)') AS d, n.c.value('(and)[1]', 'VARCHAR(5)') AS a, n.c.value('(or)[1]', 'VARCHAR(5)') AS o, n.c.value('(mod)[1]', 'VARCHAR(5)') AS m FROM @x.nodes('/r/emp') AS n(c);
 GO
 -- 34.10 AS [] with .exist() in a procedure body rejects the CREATE
--- (T-SQL 1038, 6877; Babelfish reports the 1038 text as 33557097)
+-- (T-SQL 1038, 6877; Babelfish raises only 1038)
 CREATE PROCEDURE xmlns_methods_nsproc_e1 AS
 BEGIN
     DECLARE @x XML = '<a/>';
@@ -1630,7 +1629,6 @@ GO
 -- XMLNAMESPACES, by a "declare namespace" prolog, or because XQuery
 -- predefines it: xml, xs, xsi, fn, xdt, sql and sqltypes. Any other prefix
 -- raises 2229 before anything in the batch runs, and a CREATE is rejected.
--- Babelfish reports 2229 as 33557097.
 -- ============================================
 -- 36.1 Each predefined prefix needs no clause (T-SQL 0 for each)
 DECLARE @x XML = '<a/>';
