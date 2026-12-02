@@ -383,7 +383,7 @@ Hello#!#Hello<ns:text>World</ns:text>#!#<NULL>
 DECLARE @xml XML = '<root xmlns:ns="http://example.com"><child><ns:data>Hello</ns:data><![CDATA[<ns:text>World</ns:text>]]><attr ns:attr="value"/></child></root>';
 SELECT @xml.value('(//ns:data)[1]', 'varchar(100)');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "ns" does not denote a namespace.)~~
 
@@ -400,7 +400,7 @@ Hello<ns:text>World</ns:text>
 DECLARE @xml XML = '<root xmlns:ns="http://example.com"><child><ns:data>Hello</ns:data><![CDATA[<ns:text>World</ns:text>]]><attr ns:attr="value"/></child></root>';
 SELECT @xml.value('(//child/@ns:attr)[1]', 'varchar(100)');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "ns" does not denote a namespace.)~~
 

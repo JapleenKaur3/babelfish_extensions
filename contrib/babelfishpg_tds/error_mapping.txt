@@ -191,3 +191,18 @@ XX000 ERRCODE_INTERNAL_ERROR	"The table-valued parameter \"%s\" must be declared
 42P01 ERRCODE_UNDEFINED_TABLE	"FOR JSON AUTO requires at least one table for generating JSON objects. Use FOR JSON PATH or add a FROM clause with a table name."		SQL_ERROR_13600	16
 42P01 ERRCODE_FEATURE_NOT_SUPPORTED	"sub-select and values for json auto are not currently supported."		SQL_ERROR_13600	16
 
+# WITH XMLNAMESPACES
+42601 ERRCODE_SYNTAX_ERROR	"Attempt to redefine namespace prefix 'default'"	SQL_ERROR_6869	16
+42601 ERRCODE_SYNTAX_ERROR	"Attempt to redefine namespace prefix '%s'"	SQL_ERROR_6869	16
+42601 ERRCODE_SYNTAX_ERROR	"XML name space prefix '%s' declaration is missing for FOR XML %s '%s'."	SQL_ERROR_6846	16
+42601 ERRCODE_SYNTAX_ERROR	"Prefix '%s' used in WITH XMLNAMESPACES clause contains an invalid XML identifier. ':'(0x003A) is the first character at fault."	SQL_ERROR_6870	16
+42601 ERRCODE_SYNTAX_ERROR	"Prefix '%s' used in WITH XMLNAMESPACES clause contains an invalid XML identifier. '%c'(0x%04X) is the first character at fault."	SQL_ERROR_6870	16
+42601 ERRCODE_SYNTAX_ERROR	"Prefix 'xmlns' used in WITH XMLNAMESPACES is reserved and cannot be used as a user-defined prefix."	SQL_ERROR_6871	16
+42601 ERRCODE_SYNTAX_ERROR	"XML namespace prefix 'xml' can only be associated with the URI http://www.w3.org/XML/1998/namespace. This URI cannot be used with other prefixes."	SQL_ERROR_6872	16
+42601 ERRCODE_SYNTAX_ERROR	"Redefinition of 'xsi' XML namespace prefix is not supported with ELEMENTS XSINIL option of FOR XML."	SQL_ERROR_6873	16
+42601 ERRCODE_SYNTAX_ERROR	"Empty URI is not allowed in WITH XMLNAMESPACES clause."	SQL_ERROR_6874	16
+42601 ERRCODE_SYNTAX_ERROR	"URI '%s' used in WITH XMLNAMESPACES is invalid. '%s'(0x%04X) is the first character at fault."	SQL_ERROR_6875	16
+42601 ERRCODE_SYNTAX_ERROR	"URI used in WITH XMLNAMESPACES is too long. The maximum length is 1000 characters."	SQL_ERROR_6876	16
+42601 ERRCODE_SYNTAX_ERROR	"An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as \"\" or [] are not allowed. Change the alias to a valid name."	SQL_ERROR_1038	15
+42601 ERRCODE_SYNTAX_ERROR	"XQuery [%s()]: The name \"%s\" does not denote a namespace."	SQL_ERROR_2229	16
+

@@ -213,6 +213,19 @@ XX000#!#The table-valued parameter "%s" must be declared with the READONLY optio
 22008#!#Adding a value to a '%s' column caused an overflow.#!##!#517
 42P01#!#FOR JSON AUTO requires at least one table for generating JSON objects. Use FOR JSON PATH or add a FROM clause with a table name.#!##!#13600
 42P01#!#sub-select and values for json auto are not currently supported.#!##!#13600
+42601#!#Attempt to redefine namespace prefix 'default'#!##!#6869
+42601#!#Attempt to redefine namespace prefix '%s'#!##!#6869
+42601#!#XML name space prefix '%s' declaration is missing for FOR XML %s '%s'.#!##!#6846
+42601#!#Prefix '%s' used in WITH XMLNAMESPACES clause contains an invalid XML identifier. ':'(0x003A) is the first character at fault.#!##!#6870
+42601#!#Prefix '%s' used in WITH XMLNAMESPACES clause contains an invalid XML identifier. '%c'(0x%04X) is the first character at fault.#!##!#6870
+42601#!#Prefix 'xmlns' used in WITH XMLNAMESPACES is reserved and cannot be used as a user-defined prefix.#!##!#6871
+42601#!#XML namespace prefix 'xml' can only be associated with the URI http://www.w3.org/XML/1998/namespace. This URI cannot be used with other prefixes.#!##!#6872
+42601#!#Redefinition of 'xsi' XML namespace prefix is not supported with ELEMENTS XSINIL option of FOR XML.#!##!#6873
+42601#!#Empty URI is not allowed in WITH XMLNAMESPACES clause.#!##!#6874
+42601#!#URI '%s' used in WITH XMLNAMESPACES is invalid. '%s'(0x%04X) is the first character at fault.#!##!#6875
+42601#!#URI used in WITH XMLNAMESPACES is too long. The maximum length is 1000 characters.#!##!#6876
+42601#!#An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.#!##!#1038
+42601#!#XQuery [%s()]: The name "%s" does not denote a namespace.#!##!#2229
 ~~END~~
 
 

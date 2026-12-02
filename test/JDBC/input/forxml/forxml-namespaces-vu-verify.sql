@@ -2378,3 +2378,58 @@ GO
 DECLARE @s NVARCHAR(MAX) = N'WITH XMLNAMESPACES(N''abc😀de' + NCHAR(65535) + N''' AS a) SELECT 1 AS x FOR XML RAW';
 EXEC (@s);
 GO
+-- ============================================
+-- SECTION 52: T-SQL error numbers for WITH XMLNAMESPACES errors
+-- Each error carries the number and severity T-SQL gives it.
+-- ============================================
+-- 52.1 Undeclared prefix in a column, the row name and the ROOT name
+-- (T-SQL 6846, severity 16)
+WITH XMLNAMESPACES('urn:a' AS a) SELECT 1 AS [b:x] FOR XML RAW;
+GO
+WITH XMLNAMESPACES('urn:a' AS a) SELECT 1 AS x FOR XML RAW('b:Row');
+GO
+WITH XMLNAMESPACES('urn:a' AS a) SELECT 1 AS x FOR XML RAW, ROOT('b:R');
+GO
+-- 52.2 Repeated prefix and repeated DEFAULT (T-SQL 6869, 16)
+WITH XMLNAMESPACES('urn:a' AS a, 'urn:b' AS a) SELECT 1 AS x FOR XML RAW;
+GO
+WITH XMLNAMESPACES(DEFAULT 'urn:a', DEFAULT 'urn:b') SELECT 1 AS x FOR XML RAW;
+GO
+-- 52.3 Invalid prefix, with and without a colon (T-SQL 6870, 16)
+WITH XMLNAMESPACES('urn:a' AS [1a]) SELECT 1 AS x FOR XML RAW;
+GO
+WITH XMLNAMESPACES('urn:a' AS [a:b]) SELECT 1 AS x FOR XML RAW;
+GO
+-- 52.4 Reserved xmlns (T-SQL 6871, 16)
+WITH XMLNAMESPACES('urn:a' AS xmlns) SELECT 1 AS x FOR XML RAW;
+GO
+-- 52.5 xml bound to another URI, and its URI to another prefix (T-SQL 6872, 16)
+WITH XMLNAMESPACES('urn:a' AS xml) SELECT 1 AS x FOR XML RAW;
+GO
+WITH XMLNAMESPACES('http://www.w3.org/XML/1998/namespace' AS a) SELECT 1 AS x FOR XML RAW;
+GO
+-- 52.6 xsi bound to another URI with ELEMENTS XSINIL (T-SQL 6873, 16)
+WITH XMLNAMESPACES('urn:a' AS xsi) SELECT 1 AS x FOR XML RAW, ELEMENTS XSINIL;
+GO
+-- 52.7 Empty URI (T-SQL 6874, 16)
+WITH XMLNAMESPACES('' AS a) SELECT 1 AS x FOR XML RAW;
+GO
+-- 52.8 Invalid character in a URI (T-SQL 6875, 16)
+WITH XMLNAMESPACES(N'urn:😀' AS a) SELECT 1 AS x FOR XML RAW;
+GO
+-- 52.9 URI too long (T-SQL 6876, 16)
+DECLARE @q NVARCHAR(MAX) = N'WITH XMLNAMESPACES(''' + REPLICATE(CAST(N'u' AS NVARCHAR(MAX)), 1001) + N''' AS a) SELECT 1 AS x FOR XML RAW';
+EXEC (@q);
+GO
+-- 52.10 Empty prefix (T-SQL 1038, severity 15)
+WITH XMLNAMESPACES('urn:a' AS []) SELECT 1 AS x FOR XML RAW;
+GO
+-- 52.11 Undeclared prefix in an XQuery (T-SQL 2229, 16)
+DECLARE @x XML = '<r/>';
+SELECT @x.query('/z:r');
+GO
+-- 52.12 @@ERROR after the error. T-SQL returns 6869
+EXEC (N'WITH XMLNAMESPACES(''urn:a'' AS a, ''urn:b'' AS a) SELECT 1 AS x FOR XML RAW');
+GO
+SELECT @@ERROR;
+GO

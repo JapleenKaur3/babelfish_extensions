@@ -440,7 +440,7 @@ DECLARE @x XML = '<root/>';
 WITH XMLNAMESPACES('http://a' AS p, 'http://b' AS p)
 SELECT @x.query('/root');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6869)~~
 
 ~~ERROR (Message: Attempt to redefine namespace prefix 'p')~~
 
@@ -450,7 +450,7 @@ DECLARE @x XML = '<root/>';
 WITH XMLNAMESPACES('' AS p)
 SELECT @x.query('/root');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6874)~~
 
 ~~ERROR (Message: Empty URI is not allowed in WITH XMLNAMESPACES clause.)~~
 
@@ -460,7 +460,7 @@ DECLARE @x XML = '<root/>';
 WITH XMLNAMESPACES('http://a' AS xmlns)
 SELECT @x.query('/root');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6871)~~
 
 ~~ERROR (Message: Prefix 'xmlns' used in WITH XMLNAMESPACES is reserved and cannot be used as a user-defined prefix.)~~
 
@@ -470,7 +470,7 @@ DECLARE @x XML = '<root/>';
 WITH XMLNAMESPACES('http://wrong' AS xml)
 SELECT @x.query('/root');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6872)~~
 
 ~~ERROR (Message: XML namespace prefix 'xml' can only be associated with the URI http://www.w3.org/XML/1998/namespace. This URI cannot be used with other prefixes.)~~
 
@@ -918,7 +918,7 @@ int
 DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>x</ns1:item></root>';
 SELECT n.c.value('.', 'varchar(20)') FROM @x.nodes('/root/ns1:item') AS n(c);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [nodes()]: The name "ns1" does not denote a namespace.)~~
 
@@ -1210,7 +1210,7 @@ DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:it
 WITH XMLNAMESPACES('http://example.com/ns1' AS [])
 SELECT @x.query('/root');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 1038)~~
 
 ~~ERROR (Message: An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.)~~
 
@@ -1219,7 +1219,7 @@ DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:it
 WITH XMLNAMESPACES('http://example.com/ns1' AS [])
 SELECT @x.value('(/root/*)[1]', 'varchar(10)');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 1038)~~
 
 ~~ERROR (Message: An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.)~~
 
@@ -1228,7 +1228,7 @@ DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:it
 WITH XMLNAMESPACES('http://example.com/ns1' AS [])
 SELECT @x.exist('/root/item');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 1038)~~
 
 ~~ERROR (Message: An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.)~~
 
@@ -1237,7 +1237,7 @@ DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:it
 WITH XMLNAMESPACES('http://example.com/ns1' AS [])
 SELECT n.c.value('.', 'varchar(10)') FROM @x.nodes('/root/*') AS n(c);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 1038)~~
 
 ~~ERROR (Message: An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.)~~
 
@@ -1248,7 +1248,7 @@ DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:it
 WITH XMLNAMESPACES('http://example.com/ns1' AS "")
 SELECT @x.query('/root');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 1038)~~
 
 ~~ERROR (Message: An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.)~~
 
@@ -1264,7 +1264,7 @@ DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:it
 WITH XMLNAMESPACES('   ' AS ns1)
 SELECT @x.exist('/root');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6874)~~
 
 ~~ERROR (Message: Empty URI is not allowed in WITH XMLNAMESPACES clause.)~~
 
@@ -1273,7 +1273,7 @@ DECLARE @x XML = '<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:it
 WITH XMLNAMESPACES(DEFAULT '   ')
 SELECT @x.query('/root');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6874)~~
 
 ~~ERROR (Message: Empty URI is not allowed in WITH XMLNAMESPACES clause.)~~
 
@@ -1281,7 +1281,7 @@ GO
 DECLARE @s NVARCHAR(MAX) = N'DECLARE @x XML = ''<root xmlns:ns1="http://example.com/ns1"><ns1:item>val</ns1:item></root>''; WITH XMLNAMESPACES(''' + CHAR(9) + N''' AS ns1) SELECT @x.value(''(/root/*)[1]'', ''varchar(10)'')';
 EXEC(@s);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6874)~~
 
 ~~ERROR (Message: Empty URI is not allowed in WITH XMLNAMESPACES clause.)~~
 
@@ -1680,7 +1680,7 @@ BEGIN
     SELECT data.exist('/root/x:child') AS no_clause_prefixed FROM xmlns_methods_nsdata WHERE id = 1;
 END;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "x" does not denote a namespace.)~~
 
@@ -1819,7 +1819,7 @@ BEGIN
     SELECT data.exist('/root/x:child') FROM xmlns_methods_nsdata WHERE id = 1;
 END;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6874)~~
 
 ~~ERROR (Message: Empty URI is not allowed in WITH XMLNAMESPACES clause.)~~
 
@@ -2379,7 +2379,7 @@ BEGIN
     SELECT @x.value('(/p:a)[1]', 'INT') AS v;
 END
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "p" does not denote a namespace.)~~
 
@@ -2456,7 +2456,7 @@ GO
 DECLARE @s NVARCHAR(MAX) = N'DECLARE @x XML = ''<a/>''; WITH XMLNAMESPACES(''urn:a' + NCHAR(1) + N'b'' AS p) SELECT @x.exist(''/p:a'') AS ex';
 EXEC(@s);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6875)~~
 
 ~~ERROR (Message: URI 'urn:ab' used in WITH XMLNAMESPACES is invalid. ''(0x0001) is the first character at fault.)~~
 
@@ -2464,7 +2464,7 @@ GO
 DECLARE @s NVARCHAR(MAX) = N'DECLARE @x XML = ''<a/>''; WITH XMLNAMESPACES(''urn:a' + NCHAR(31) + N'b'' AS p) SELECT @x.value(''(/p:a)[1]'', ''INT'') AS v';
 EXEC(@s);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6875)~~
 
 ~~ERROR (Message: URI 'urn:ab' used in WITH XMLNAMESPACES is invalid. ''(0x001F) is the first character at fault.)~~
 
@@ -2472,7 +2472,7 @@ GO
 DECLARE @s NVARCHAR(MAX) = N'DECLARE @x XML = ''<a/>''; WITH XMLNAMESPACES(''urn:a' + NCHAR(11) + N'b'' AS p) SELECT @x.query(''/p:a'') AS q';
 EXEC(@s);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6875)~~
 
 ~~ERROR (Message: URI 'urn:ab' used in WITH XMLNAMESPACES is invalid. ''(0x000B) is the first character at fault.)~~
 
@@ -2480,7 +2480,7 @@ GO
 DECLARE @s NVARCHAR(MAX) = N'DECLARE @x XML = ''<a/>''; WITH XMLNAMESPACES(''urn:a' + NCHAR(1) + N'b'' AS p) SELECT COUNT(*) AS c FROM @x.nodes(''/p:a'') AS n(c)';
 EXEC(@s);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6875)~~
 
 ~~ERROR (Message: URI 'urn:ab' used in WITH XMLNAMESPACES is invalid. ''(0x0001) is the first character at fault.)~~
 
@@ -2488,7 +2488,7 @@ GO
 DECLARE @s NVARCHAR(MAX) = N'CREATE PROCEDURE xmlns_methods_nsproc_ctl AS BEGIN DECLARE @x XML = ''<a/>''; WITH XMLNAMESPACES(''urn:a' + NCHAR(1) + N'b'' AS p) SELECT @x.exist(''/p:a'') AS ex; END';
 EXEC(@s);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6875)~~
 
 ~~ERROR (Message: URI 'urn:ab' used in WITH XMLNAMESPACES is invalid. ''(0x0001) is the first character at fault.)~~
 
@@ -2719,7 +2719,7 @@ BEGIN
     SELECT @x.exist('/a') AS ex;
 END
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 1038)~~
 
 ~~ERROR (Message: An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.)~~
 
@@ -2735,7 +2735,7 @@ BEGIN
     SELECT @x.value('(/a)[1]', 'INT') AS v;
 END
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 1038)~~
 
 ~~ERROR (Message: An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.)~~
 
@@ -2751,7 +2751,7 @@ BEGIN
     RETURN @r;
 END
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 1038)~~
 
 ~~ERROR (Message: An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.)~~
 
@@ -2765,7 +2765,7 @@ BEGIN
     SELECT COUNT(*) AS c FROM @x.nodes('/a') AS n(c);
 END
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 1038)~~
 
 ~~ERROR (Message: An object or column name is missing or empty. For SELECT INTO statements, verify each column has a name. For other statements, look for empty alias names. Aliases defined as "" or [] are not allowed. Change the alias to a valid name.)~~
 
@@ -2854,14 +2854,14 @@ int
 -- 35.7 A whitespace-only URI rejects the CREATE (T-SQL 6874)
 CREATE VIEW xmlns_methods_nsv7 AS WITH XMLNAMESPACES('   ' AS p) SELECT 1 AS v;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 6874)~~
 
 ~~ERROR (Message: Empty URI is not allowed in WITH XMLNAMESPACES clause.)~~
 
 -- 35.8 A view with no clause that uses x: (T-SQL 2229 at CREATE)
 CREATE VIEW xmlns_methods_nsv8 AS SELECT CAST('<x:a xmlns:x="urn:x">1</x:a>' AS XML).value('(/x:a)[1]', 'INT') AS v;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "x" does not denote a namespace.)~~
 
@@ -2923,43 +2923,43 @@ int#!#int#!#int#!#int#!#int
 -- 36.3 Prefixes XQuery does not predefine (T-SQL 2229 for each)
 DECLARE @x XML = '<a/>'; SELECT @x.exist('/local:zz') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "local" does not denote a namespace.)~~
 
 DECLARE @x XML = '<a/>'; SELECT @x.exist('/xsd:zz') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "xsd" does not denote a namespace.)~~
 
 DECLARE @x XML = '<a/>'; SELECT @x.exist('/op:zz') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "op" does not denote a namespace.)~~
 
 DECLARE @x XML = '<a/>'; SELECT @x.exist('/xmlns:zz') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "xmlns" does not denote a namespace.)~~
 
 DECLARE @x XML = '<a/>'; SELECT @x.exist('/err:zz') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "err" does not denote a namespace.)~~
 
 DECLARE @x XML = '<a/>'; SELECT @x.exist('/sqlxml:zz') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "sqlxml" does not denote a namespace.)~~
 
 DECLARE @x XML = '<a/>'; SELECT @x.exist('/xf:zz') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "xf" does not denote a namespace.)~~
 
@@ -3054,7 +3054,7 @@ int
 
 DECLARE @x XML = '<a/>'; SELECT @x.exist('declare namespace e="urn:e"; /a/z:b') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "z" does not denote a namespace.)~~
 
@@ -3062,25 +3062,25 @@ GO
 -- exist(), query() and nodes())
 DECLARE @x XML = '<x:a xmlns:x="urn:x">1</x:a>'; SELECT @x.value('(/x:a)[1]', 'INT') AS v;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "x" does not denote a namespace.)~~
 
 DECLARE @x XML = '<x:a xmlns:x="urn:x">1</x:a>'; SELECT @x.exist('/x:a') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "x" does not denote a namespace.)~~
 
 DECLARE @x XML = '<x:a xmlns:x="urn:x">1</x:a>'; SELECT @x.query('/x:a') AS q;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [query()]: The name "x" does not denote a namespace.)~~
 
 DECLARE @x XML = '<x:a xmlns:x="urn:x">1</x:a>'; SELECT COUNT(*) AS c FROM @x.nodes('/x:a') AS n(c);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [nodes()]: The name "x" does not denote a namespace.)~~
 
@@ -3152,7 +3152,7 @@ int
 DECLARE @x XML = '<x:a xmlns:x="urn:x">1</x:a>';
 WITH XMLNAMESPACES(DEFAULT 'urn:x') SELECT @x.value('(/x:a)[1]', 'INT') AS v;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "x" does not denote a namespace.)~~
 
@@ -3162,7 +3162,7 @@ DECLARE @x XML = '<x:a xmlns:x="urn:x">1</x:a>';
 WITH XMLNAMESPACES('urn:x' AS x) SELECT @x.value('(/x:a)[1]', 'INT') AS v1;
 SELECT @x.value('(/x:a)[1]', 'INT') AS v2;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "x" does not denote a namespace.)~~
 
@@ -3170,7 +3170,7 @@ DECLARE @x XML = '<x:a xmlns:x="urn:x">1</x:a>';
 SELECT 1 AS first_stmt;
 SELECT @x.value('(/x:a)[1]', 'INT') AS v;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "x" does not denote a namespace.)~~
 
@@ -3184,7 +3184,7 @@ BEGIN
     SELECT @x.value('(/x:a)[1]', 'INT') AS v2;
 END
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "x" does not denote a namespace.)~~
 
@@ -3194,7 +3194,7 @@ BEGIN
     SELECT @x.exist('/x:a') AS ex;
 END
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "x" does not denote a namespace.)~~
 
@@ -3204,7 +3204,7 @@ BEGIN
     RETURN @x.value('(/x:a)[1]', 'INT');
 END
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "x" does not denote a namespace.)~~
 
@@ -3275,7 +3275,7 @@ int
 -- 36.18 An undeclared prefix only in a predicate (T-SQL 2229)
 DECLARE @x XML = '<a/>'; SELECT @x.exist('/a[x:b]') AS ex;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "x" does not denote a namespace.)~~
 
@@ -3295,7 +3295,7 @@ xml
 DECLARE @x XML = '<a/>';
 SELECT @x.exist('/sqltypes:zz') AS p_sqltypes;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "sqltypes" does not denote a namespace.)~~
 
@@ -3370,7 +3370,7 @@ DECLARE @x XML = '<r xmlns:e="urn:emp"><e:emp e:id="1" p="x"/><e:emp e:id="2"/><
 SELECT n.c.value('count(@e:*)', 'INT') AS ce
 FROM @x.nodes('declare namespace e="urn:emp"; /r/e:emp') AS n(c);
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [value()]: The name "e" does not denote a namespace.)~~
 
@@ -3698,7 +3698,7 @@ BEGIN
     SELECT @x.query('for $i in /a return $i/zz:b') AS r;
 END
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [query()]: The name "zz" does not denote a namespace.)~~
 
@@ -3863,7 +3863,7 @@ DECLARE @x XML = '<root a="x&quot;y:z" b="x''y:z"><n xmlns="urn:p">N</n></root>'
 WITH XMLNAMESPACES('urn:p' AS p)
 SELECT @x.query('/root[@a="x""y:z"]/q:n') AS r;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [query()]: The name "q" does not denote a namespace.)~~
 
@@ -3872,7 +3872,7 @@ DECLARE @x XML = '<root a="x&quot;y:z" b="x''y:z"><n xmlns="urn:p">N</n></root>'
 WITH XMLNAMESPACES('urn:p' AS p)
 SELECT @x.query('/root[@b=''x''''y:z'']/q:n') AS r;
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [query()]: The name "q" does not denote a namespace.)~~
 

@@ -370,7 +370,7 @@ bit#!#bit#!#bit
 DECLARE @xml XML = '<root xmlns:ns="http://example.com"><child><ns:data>Hello</ns:data><![CDATA[<ns:text>World</ns:text>]]><attr ns:attr="value"/></child></root>';
 SELECT @xml.exist('(//ns:data)[1]')
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "ns" does not denote a namespace.)~~
 
@@ -387,7 +387,7 @@ bit
 DECLARE @xml XML = '<root xmlns:ns="http://example.com"><child><ns:data>Hello</ns:data><![CDATA[<ns:text>World</ns:text>]]><attr ns:attr="value"/></child></root>';
 SELECT @xml.exist('(//child/@ns:attr)[1]');
 GO
-~~ERROR (Code: 33557097)~~
+~~ERROR (Code: 2229)~~
 
 ~~ERROR (Message: XQuery [exist()]: The name "ns" does not denote a namespace.)~~
 
